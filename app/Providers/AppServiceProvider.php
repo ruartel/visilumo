@@ -2,23 +2,46 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\ResolveCurrentOrganization;
+use App\Http\Middleware\SetLocale;
+use App\Models\User;
+use App\Support\Tenancy\TenantContext;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
-        //
+        // Scoped: reset at the start of every request and every queued job.
+        $this->app->scoped(TenantContext::class);
+        $this->app->register(IntegrationServiceProvider::class);
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
-        //
+        Model::shouldBeStrict(! $this->app->isProduction());
+
+        // Re-apply locale and tenant resolution on Livewire update requests.
+        Livewire::addPersistentMiddleware([SetLocale::class, ResolveCurrentOrganization::class]);
+
+        RateLimiter::for('business-writes', function (Request $request) {
+            return Limit::perMinute((int) config('visibora.rate_limits.business_writes_per_minute', 30))
+                ->by($request->user()?->getKey() ?: $request->ip());
+        });
+
+        RateLimiter::for('webhooks', fn (Request $request) => Limit::perMinute(120)->by($request->ip()));
+
+        Event::listen(Login::class, function (Login $event): void {
+            if ($event->user instanceof User) {
+                $event->user->forceFill(['last_login_at' => now()])->saveQuietly();
+            }
+        });
     }
 }

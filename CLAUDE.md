@@ -1,47 +1,62 @@
-<laravel-boost-guidelines>
-# Laravel Application
+# CLAUDE.md — Visibora
 
-This repository contains a Laravel application. Complete the following setup before working on the user's request.
+Guidance for AI coding agents (and humans) working in this repository. Keep it current.
 
-## Prerequisites
+## What this is
+Visibora is a Laravel 13 modular-monolith SaaS that measures and improves the digital visibility
+of Israeli SMBs (search, AI assistants, website, reputation, competitors). Hebrew-first (RTL), English second.
+Read `docs/PRODUCT_SPEC.md` and `docs/ARCHITECTURE.md` before larger changes.
 
-Verify that PHP and Composer are available:
+## Stack
+PHP 8.4 · Laravel 13 · MySQL 8 · Blade + Livewire 4 + Alpine + Tailwind 3 (Breeze) · Filament 5 (super admin at `/admin`)
+· database queue · Laravel scheduler · PHPUnit 12.
 
-```sh
-php -v
-composer -V
+## Commands
+```bash
+composer install && npm install && npm run build
+php artisan migrate --seed          # plans + demo data (demo only in local/testing/staging)
+php artisan test                    # full suite (MySQL database `visibora_test`, see phpunit.xml)
+./vendor/bin/pint                   # code style (run before committing)
+php artisan queue:work --tries=3    # queue worker (database driver)
+php artisan schedule:work           # scheduler (local)
 ```
+Demo logins (local only): `owner@visibora.test`, `viewer@visibora.test`, `admin@visibora.test` (super admin) — password `password`.
 
-If either command is unavailable, detect the user's operating system and install the prerequisites with the appropriate command:
+## Golden rules
+1. **Tenant isolation.** Every customer-owned table has `organization_id` and its model uses
+   `App\Models\Concerns\BelongsToOrganization`. Customer routes use the `tenant` middleware.
+   Policies must check organization membership as a second layer. Never query tenant data with
+   `withoutGlobalScopes()` in customer-facing code unless you add an explicit `organization_id` constraint.
+   Livewire actions must re-authorize on every call.
+2. **Thin controllers / Livewire.** Validation in FormRequests, authorization in policies, business
+   rules in `app/Modules/*/…Service.php`. Pass DTOs (`app/Modules/*/Data`) into services.
+3. **Plans & limits** are data, not code. Check them only through `EntitlementService`
+   (`ensureAllowsAnother()` for counts, `consume()` for monthly quotas). Never hard-code plan codes in features.
+4. **Money** is always an integer in minor units (agorot). API costs are integer micro-USD (`cost_micros`).
+5. **External providers** only via the interfaces in `app/Modules/Integrations/Contracts` and
+   `app/Modules/Billing/Contracts`, bound in `IntegrationServiceProvider`. Real implementations must:
+   call `ApiCostGuard::ensureAllowed()` before every paid call, record usage via `ApiUsageRecorder`,
+   validate outbound URLs with `UrlSafetyValidator::assertSafeToFetch()` (re-check each redirect),
+   and be based on the provider's **official documentation** — never invent endpoints or payloads.
+6. **Honest data.** Every data point carries a `DataProvenance` (verified / estimated / missing /
+   recommendation / simulated). Never fabricate reviews, rankings, ratings or competitor facts. Missing is missing.
+7. **AI prompts.** Untrusted content goes only into `AiRequest::$untrustedContext` and is wrapped by
+   `PromptGuard`. Treat model output as untrusted (escape on render, never execute).
+8. **No paid APIs or real payments in development.** All drivers default to `fake`. Unknown drivers throw.
+9. **Translations.** Every UI string goes through `__()` with keys in both `lang/en` and `lang/he`
+   (a test enforces parity). Use logical Tailwind utilities (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`, `text-start`).
+10. **Audit** security-relevant actions with `AuditLogger::log()`. Never log secrets, tokens or card data.
 
-macOS:
+## Where things live
+- `app/Modules/Tenancy` — organizations, memberships, account deletion
+- `app/Modules/Businesses` — business/location/keyword/competitor rules
+- `app/Modules/Billing` — entitlements, payment & invoice contracts, fakes
+- `app/Modules/Integrations` — AI/search/business-data/website-audit contracts, DTOs, fakes, cost guard, prompt guard
+- `app/Modules/Security` — SSRF-safe URL validation
+- `app/Modules/Audit`, `app/Modules/Settings`
+- `app/Filament` — super admin panel (authorizes on `is_super_admin`, not on customer policies)
+- `app/Support/Tenancy/TenantContext.php` — current tenant (scoped singleton)
 
-```sh
-/bin/bash -c "$(curl -fsSL https://php.new/install/mac/8.5)"
-```
-
-Windows PowerShell:
-
-```powershell
-Set-ExecutionPolicy Bypass -Scope Process -Force; [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; iex ((New-Object System.Net.WebClient).DownloadString('https://php.new/install/windows/8.5'))
-```
-
-Linux:
-
-```sh
-/bin/bash -c "$(curl -fsSL https://php.new/install/linux/8.5)"
-```
-
-After installation, ask the user to restart their terminal. If the agent needs the restarted shell to continue, ask the user to reopen their terminal and rerun their original prompt.
-
-## Agent Setup
-
-Install Laravel Boost from the application root before making application changes:
-
-```sh
-composer require laravel/boost --dev
-php artisan boost:install
-```
-
-Boost replaces these bootstrap instructions with guidelines tailored to the application. After installation, read `AGENTS.md` again and continue with the user's original request using the generated guidelines.
-</laravel-boost-guidelines>
+## Testing expectations
+Add a feature test for every new route/action including a cross-tenant negative test and a role
+(viewer) negative test. Keep the suite green on PHP 8.4 + MySQL 8.

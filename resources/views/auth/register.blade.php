@@ -9,6 +9,13 @@
             <x-input-error :messages="$errors->get('name')" class="mt-2" />
         </div>
 
+        <!-- Organization -->
+        <div class="mt-4">
+            <x-input-label for="organization_name" :value="__('organizations.fields.business_or_agency_name')" />
+            <x-text-input id="organization_name" class="block mt-1 w-full" type="text" name="organization_name" :value="old('organization_name')" required maxlength="120" />
+            <x-input-error :messages="$errors->get('organization_name')" class="mt-2" />
+        </div>
+
         <!-- Email Address -->
         <div class="mt-4">
             <x-input-label for="email" :value="__('Email')" />

@@ -35,4 +35,29 @@ return [
         ],
     ],
 
+    /*
+    | External providers (Phase 2). Keys are read server-side only and never exposed
+    | to the frontend. Runtime credentials can also be stored encrypted in
+    | provider_settings from the admin panel.
+    */
+    'openai' => [
+        'api_key' => env('OPENAI_API_KEY'),
+    ],
+
+    'anthropic' => [
+        'api_key' => env('ANTHROPIC_API_KEY'),
+    ],
+
+    'google' => [
+        'places_api_key' => env('GOOGLE_PLACES_API_KEY'),
+        'pagespeed_api_key' => env('GOOGLE_PAGESPEED_API_KEY'),
+    ],
+
+    'icount' => [
+        // Credentials and document-type mapping to be filled after verifying iCount's official API docs.
+        'company_id' => env('ICOUNT_COMPANY_ID'),
+        'user' => env('ICOUNT_USER'),
+        'password' => env('ICOUNT_PASSWORD'),
+    ],
+
 ];
