@@ -6,7 +6,7 @@ Laravel 13 / PHP 8.4 / MySQL 8 project, Breeze auth, organizations & roles, row-
 English UI, Filament 5 admin (users, organizations, businesses, plans & limits, subscriptions, API usage
 & cost controls, provider settings, audit log), configurable plans & limits with monthly quotas,
 provider contracts with fakes, cost guard & kill switch, SSRF validator, prompt guard, audit log,
-seeders & demo data, 116 automated tests.
+seeders & demo data, 117 automated tests (362 assertions).
 
 ## Phase 2 — First paid value
 1. Scan engine: `ScanService` (dedup, active-lock, quota consume/release), queued jobs with backoff, scheduler for recurring audits.
