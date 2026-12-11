@@ -20,6 +20,9 @@ php artisan test                    # full suite (MySQL database `visilumo_test`
 php artisan queue:work --tries=3    # queue worker (database driver)
 php artisan schedule:work           # scheduler (local)
 ```
+Docker alternative: `docker compose up -d --build` (app :8000, Mailpit :8025, MySQL :3307), then prefix
+commands with `docker compose exec app` — see README "Run with Docker". `compose.yaml` must never set
+`DB_DATABASE`/`DB_CONNECTION`/`MAIL_MAILER`/`QUEUE_CONNECTION` (env vars beat phpunit.xml; tests must hit `visilumo_test`).
 Demo logins (local only): `owner@visilumo.test`, `viewer@visilumo.test`, `admin@visilumo.test` (super admin) — password `password`.
 
 ## Golden rules
