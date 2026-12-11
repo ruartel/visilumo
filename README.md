@@ -13,7 +13,52 @@ recurring audits. Hebrew (RTL) and English.
 - MySQL 8.0+
 - Composer 2, Node.js 20+
 
-## Local setup
+## Run with Docker (recommended)
+You only need [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Mac / Windows) or
+Docker Engine with the Compose plugin (Linux). No PHP, MySQL or Node on your computer.
+
+```bash
+git clone https://github.com/ruartel/visilumo.git
+cd visilumo
+docker compose up -d --build
+```
+The first start takes a few minutes. It creates `.env`, installs Composer and npm packages,
+generates the app key, runs the migrations and loads the demo data. Follow it with
+`docker compose logs -f app vite` and wait for the `Server running` line.
+
+| What | Where |
+|---|---|
+| The app | http://localhost:8000 |
+| Super admin (Filament) | http://localhost:8000/admin |
+| Mailpit (all outgoing e-mail lands here) | http://localhost:8025 |
+| MySQL from your computer (TablePlus, DBeaver…) | `127.0.0.1:3307`, user `visilumo`, password `secret` |
+
+Containers: `app` (web server on :8000), `queue` (queue worker), `scheduler`, `vite`
+(Tailwind/JS hot reload on :5173), `mysql` (MySQL 8.4, with `visilumo` and `visilumo_test` databases)
+and `mailpit`. Your project folder is mounted into the containers, so code changes show up immediately.
+
+Everyday commands:
+```bash
+docker compose up -d                              # start
+docker compose down                               # stop (data is kept)
+docker compose exec app php artisan test          # run the test suite (uses visilumo_test)
+docker compose exec app php artisan migrate       # after pulling new migrations
+docker compose exec app composer install          # after composer.lock changes
+docker compose exec app ./vendor/bin/pint         # code style
+docker compose exec app php artisan tinker
+docker compose restart queue                      # pick up changed job code
+docker compose down -v                            # stop AND delete the database (fresh start)
+```
+Notes:
+- Ports 8000, 5173, 3307 and 8025 must be free. To change them, set `APP_PORT`, `VITE_PORT`,
+  `FORWARD_DB_PORT` or `FORWARD_MAILPIT_PORT` in `.env` (e.g. `APP_PORT=8080`, then also set `APP_URL`).
+- If you already had a `.env` from a non-Docker setup, the containers still connect to the right
+  database: `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD` and the mail host are set by `compose.yaml`.
+  Set `MAIL_MAILER=smtp` in `.env` to see e-mails in Mailpit.
+- Linux only: if `id -u` is not `1000`, run `export UID GID=$(id -g)` before the first
+  `docker compose up --build`, so files the containers create belong to you.
+
+## Local setup without Docker
 ```bash
 cp .env.example .env            # set DB_* for MySQL
 composer install

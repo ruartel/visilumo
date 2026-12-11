@@ -1,0 +1,110 @@
+# Local development stack for Visilumo. See "Run with Docker" in README.md.
+#
+#   docker compose up -d          start everything
+#   http://localhost:8000          the app
+#   http://localhost:8025          Mailpit (outgoing e-mail)
+#
+# Connection settings are passed as environment variables so they override .env.
+# Do NOT add DB_DATABASE, DB_CONNECTION, MAIL_MAILER, QUEUE_CONNECTION etc. here:
+# environment variables win over phpunit.xml, and tests must use `visilumo_test`.
+
+x-php: &php
+  build:
+    context: .
+    dockerfile: docker/php/Dockerfile
+    args:
+      UID: ${UID:-1000}
+      GID: ${GID:-1000}
+  image: visilumo-php:dev
+  volumes:
+    - .:/var/www/html
+  environment:
+    DB_HOST: mysql
+    DB_PORT: 3306
+    DB_USERNAME: visilumo
+    DB_PASSWORD: secret
+    MAIL_HOST: mailpit
+    MAIL_PORT: 1025
+  restart: unless-stopped
+
+services:
+  app:
+    <<: *php
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_USERNAME: visilumo
+      DB_PASSWORD: secret
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
+      VISILUMO_BOOTSTRAP: "1"
+      PHP_CLI_SERVER_WORKERS: 4
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8000/up') === false ? 1 : 0);"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 300s
+
+  queue:
+    <<: *php
+    command: ["php", "artisan", "queue:work", "--tries=3"]
+    depends_on:
+      app:
+        condition: service_healthy
+
+  scheduler:
+    <<: *php
+    command: ["php", "artisan", "schedule:work"]
+    depends_on:
+      app:
+        condition: service_healthy
+
+  vite:
+    image: node:22
+    user: "${UID:-1000}:${GID:-1000}"
+    working_dir: /var/www/html
+    volumes:
+      - .:/var/www/html
+    environment:
+      VITE_IN_DOCKER: "1"
+      npm_config_cache: /tmp/.npm
+    # Installs packages, builds assets once (tests need public/build), then runs the dev server.
+    command: ["sh", "-c", "npm install --no-audit --no-fund && npm run build && npm run dev"]
+    ports:
+      - "${VITE_PORT:-5173}:5173"
+    restart: unless-stopped
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: secret
+      MYSQL_DATABASE: visilumo
+      MYSQL_USER: visilumo
+      MYSQL_PASSWORD: secret
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    ports:
+      - "${FORWARD_DB_PORT:-3307}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./docker/mysql/create-test-database.sql:/docker-entrypoint-initdb.d/01-create-test-database.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-psecret"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "${FORWARD_MAILPIT_PORT:-8025}:8025"
+    restart: unless-stopped
+
+volumes:
+  mysql-data:
