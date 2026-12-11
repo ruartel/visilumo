@@ -1,9 +1,9 @@
-# CLAUDE.md — Visibora
+# CLAUDE.md — Visilumo
 
 Guidance for AI coding agents (and humans) working in this repository. Keep it current.
 
 ## What this is
-Visibora is a Laravel 13 modular-monolith SaaS that measures and improves the digital visibility
+Visilumo is a Laravel 13 modular-monolith SaaS that measures and improves the digital visibility
 of Israeli SMBs (search, AI assistants, website, reputation, competitors). Hebrew-first (RTL), English second.
 Read `docs/PRODUCT_SPEC.md` and `docs/ARCHITECTURE.md` before larger changes.
 
@@ -15,12 +15,12 @@ PHP 8.4 · Laravel 13 · MySQL 8 · Blade + Livewire 4 + Alpine + Tailwind 3 (Br
 ```bash
 composer install && npm install && npm run build
 php artisan migrate --seed          # plans + demo data (demo only in local/testing/staging)
-php artisan test                    # full suite (MySQL database `visibora_test`, see phpunit.xml)
+php artisan test                    # full suite (MySQL database `visilumo_test`, see phpunit.xml)
 ./vendor/bin/pint                   # code style (run before committing)
 php artisan queue:work --tries=3    # queue worker (database driver)
 php artisan schedule:work           # scheduler (local)
 ```
-Demo logins (local only): `owner@visibora.test`, `viewer@visibora.test`, `admin@visibora.test` (super admin) — password `password`.
+Demo logins (local only): `owner@visilumo.test`, `viewer@visilumo.test`, `admin@visilumo.test` (super admin) — password `password`.
 
 ## Golden rules
 1. **Tenant isolation.** Every customer-owned table has `organization_id` and its model uses

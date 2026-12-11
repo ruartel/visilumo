@@ -23,19 +23,19 @@ class DemoSeeder extends Seeder
     public function run(OrganizationService $organizations, BusinessService $businesses, TenantContext $tenant): void
     {
         $admin = User::query()->firstOrCreate(
-            ['email' => 'admin@visibora.test'],
+            ['email' => 'admin@visilumo.test'],
             ['name' => 'Super Admin', 'password' => Hash::make('password'), 'locale' => 'he'],
         );
         $admin->forceFill(['is_super_admin' => true, 'email_verified_at' => now()])->save();
 
         $owner = User::query()->firstOrCreate(
-            ['email' => 'owner@visibora.test'],
+            ['email' => 'owner@visilumo.test'],
             ['name' => 'דנה כהן', 'password' => Hash::make('password'), 'locale' => 'he'],
         );
         $owner->forceFill(['email_verified_at' => now()])->save();
 
         $viewer = User::query()->firstOrCreate(
-            ['email' => 'viewer@visibora.test'],
+            ['email' => 'viewer@visilumo.test'],
             ['name' => 'Viewer Demo', 'password' => Hash::make('password'), 'locale' => 'en'],
         );
         $viewer->forceFill(['email_verified_at' => now()])->save();

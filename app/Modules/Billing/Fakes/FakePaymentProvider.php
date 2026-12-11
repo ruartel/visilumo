@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Cache;
 
 /**
  * Offline payment gateway. No money moves. Webhooks are HMAC-SHA256 signed with
- * config('visibora.billing.fake_webhook_secret') so the verification path can be tested.
+ * config('visilumo.billing.fake_webhook_secret') so the verification path can be tested.
  */
 class FakePaymentProvider implements PaymentProviderInterface
 {
@@ -80,6 +80,6 @@ class FakePaymentProvider implements PaymentProviderInterface
 
     public static function sign(string $rawBody): string
     {
-        return hash_hmac('sha256', $rawBody, (string) config('visibora.billing.fake_webhook_secret'));
+        return hash_hmac('sha256', $rawBody, (string) config('visilumo.billing.fake_webhook_secret'));
     }
 }

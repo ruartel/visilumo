@@ -44,7 +44,7 @@ class SeederTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
-        $this->assertDatabaseHas('users', ['email' => 'admin@visibora.test', 'is_super_admin' => true]);
+        $this->assertDatabaseHas('users', ['email' => 'admin@visilumo.test', 'is_super_admin' => true]);
         $this->assertDatabaseCount('businesses', 2);
     }
 

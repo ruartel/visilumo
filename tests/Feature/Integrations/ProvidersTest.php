@@ -47,7 +47,7 @@ class ProvidersTest extends TestCase
 
     public function test_unknown_driver_fails_fast_instead_of_calling_a_real_api(): void
     {
-        config(['visibora.providers.ai' => 'openai']);
+        config(['visilumo.providers.ai' => 'openai']);
         app()->forgetInstance(AiProviderInterface::class);
 
         $this->expectException(InvalidArgumentException::class);

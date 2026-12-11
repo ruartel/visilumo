@@ -1,4 +1,4 @@
-# Visibora
+# Visilumo
 
 Business digital-visibility SaaS for Israeli small and medium businesses: search and AI-assistant
 visibility, website audits, competitor monitoring, reputation analysis, AI recommendations and
@@ -27,13 +27,13 @@ Demo accounts (local/staging only, password `password`):
 
 | Email | Role |
 |---|---|
-| owner@visibora.test | Owner of a demo organization on the BUSINESS plan |
-| viewer@visibora.test | Read-only member of that organization |
-| admin@visibora.test | Super admin → `/admin` |
+| owner@visilumo.test | Owner of a demo organization on the BUSINESS plan |
+| viewer@visilumo.test | Read-only member of that organization |
+| admin@visilumo.test | Super admin → `/admin` |
 
 ## Tests
 ```bash
-mysql -e "CREATE DATABASE visibora_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+mysql -e "CREATE DATABASE visilumo_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
 php artisan test
 ```
 

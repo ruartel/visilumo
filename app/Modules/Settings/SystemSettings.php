@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Cache;
 
 /**
  * Runtime-editable settings (managed from the admin panel), cached for 5 minutes
- * and invalidated on write. Defaults come from config/visibora.php.
+ * and invalidated on write. Defaults come from config/visilumo.php.
  */
 class SystemSettings
 {
@@ -39,12 +39,12 @@ class SystemSettings
 
     public function apiKillSwitchEnabled(): bool
     {
-        return (bool) $this->get(self::API_KILL_SWITCH, config('visibora.cost_control.kill_switch', false));
+        return (bool) $this->get(self::API_KILL_SWITCH, config('visilumo.cost_control.kill_switch', false));
     }
 
     public function dailyApiBudgetMicros(): ?int
     {
-        $value = $this->get(self::DAILY_API_BUDGET_MICROS, config('visibora.cost_control.daily_budget_micros'));
+        $value = $this->get(self::DAILY_API_BUDGET_MICROS, config('visilumo.cost_control.daily_budget_micros'));
 
         return $value === null ? null : (int) $value;
     }

@@ -9,7 +9,7 @@ use App\Modules\Billing\Data\RefundResult;
 use App\Modules\Billing\Exceptions\InvalidWebhookSignature;
 
 /**
- * Payment gateway using HOSTED payment pages only. Visibora never receives or stores
+ * Payment gateway using HOSTED payment pages only. Visilumo never receives or stores
  * card numbers or CVV.
  *
  * Implementations MUST:

@@ -18,7 +18,7 @@ reviews) and give them a short, prioritized list of actions to improve. Internat
 | Member | ✓ | ✓ | – | – | – |
 | Viewer | ✓ | – | – | – | – |
 
-- **Super admin** — Visibora staff; uses the Filament panel at `/admin`. Not an organization role.
+- **Super admin** — Visilumo staff; uses the Filament panel at `/admin`. Not an organization role.
 
 ## Modules
 | # | Module | Phase 1 status |

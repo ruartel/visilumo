@@ -1,8 +1,8 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "visibora/visibora",
+    "name": "visilumo/visilumo",
     "type": "project",
-    "description": "Visibora - business digital visibility SaaS",
+    "description": "Visilumo - business digital visibility SaaS",
     "keywords": [
         "laravel",
         "framework"

@@ -39,7 +39,7 @@ redirects and re-validate every hop, set timeouts and response-size limits.
 - Model output is untrusted: escaped on render, never executed, never used to trigger privileged actions without validation.
 
 ## Payments
-Hosted payment pages only; no card numbers or CVV ever touch Visibora. Webhooks are verified
+Hosted payment pages only; no card numbers or CVV ever touch Visilumo. Webhooks are verified
 server-side (signature and/or re-fetch from the gateway) and processed idempotently by event id.
 See `BILLING.md`.
 

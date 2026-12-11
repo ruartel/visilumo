@@ -14,7 +14,7 @@ enum DataProvenance: string
     case Estimated = 'estimated';
     /** Could not be obtained; must never be filled with invented values. */
     case Missing = 'missing';
-    /** Advice produced by Visibora or an AI model. */
+    /** Advice produced by Visilumo or an AI model. */
     case Recommendation = 'recommendation';
     /** Synthetic data produced by a fake provider (local/dev/test only). */
     case Simulated = 'simulated';

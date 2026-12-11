@@ -18,7 +18,7 @@ use Illuminate\Support\ServiceProvider;
 use InvalidArgumentException;
 
 /**
- * Binds provider interfaces to implementations selected in config/visibora.php.
+ * Binds provider interfaces to implementations selected in config/visilumo.php.
  * Adding a real provider = implement the interface + add it to DRIVERS. Nothing else changes.
  */
 class IntegrationServiceProvider extends ServiceProvider
@@ -37,7 +37,7 @@ class IntegrationServiceProvider extends ServiceProvider
     {
         foreach (self::DRIVERS as $key => [$interface, $implementations]) {
             $this->app->singleton($interface, function ($app) use ($key, $implementations) {
-                $driver = config("visibora.providers.{$key}", 'fake');
+                $driver = config("visilumo.providers.{$key}", 'fake');
 
                 if (! isset($implementations[$driver])) {
                     throw new InvalidArgumentException("Provider driver [{$driver}] for [{$key}] is not implemented.");

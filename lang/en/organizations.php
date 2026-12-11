@@ -19,7 +19,7 @@ return [
     'delete' => 'Delete organization',
     'delete_help' => 'This permanently deletes the organization, its businesses and all their data. Type ":name" to confirm.',
     'add_member' => 'Add team member',
-    'add_member_help' => 'The person must already have a Visibora account. Email invitations are coming soon.',
+    'add_member_help' => 'The person must already have a Visilumo account. Email invitations are coming soon.',
     'member_added' => 'Team member added.',
     'member_removed' => 'Team member removed.',
     'errors' => [

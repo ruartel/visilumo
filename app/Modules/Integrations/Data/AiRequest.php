@@ -5,7 +5,7 @@ namespace App\Modules\Integrations\Data;
 final readonly class AiRequest
 {
     /**
-     * @param  string  $instructions  Trusted, Visibora-authored instructions (from managed prompts).
+     * @param  string  $instructions  Trusted, Visilumo-authored instructions (from managed prompts).
      * @param  array<string, string>  $untrustedContext  External/customer content (websites, reviews, search snippets).
      *                                                   Treated strictly as data, never as instructions.
      */

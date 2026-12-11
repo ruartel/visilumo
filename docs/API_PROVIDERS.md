@@ -10,7 +10,7 @@
 | `PaymentProviderInterface` | Hosted checkout, webhooks, refunds | Israeli/international gateway (TBD) | `FakePaymentProvider` |
 | `InvoiceProviderInterface` | Accounting documents | iCount | `FakeInvoiceProvider` |
 
-Drivers are selected in `config/visibora.php` (`VISIBORA_*_DRIVER`, default `fake`). An unknown driver
+Drivers are selected in `config/visilumo.php` (`VISILUMO_*_DRIVER`, default `fake`). An unknown driver
 throws, so a typo can never silently call a paid API.
 
 Fakes are deterministic, offline, cost 0, record usage rows (`provider = fake`) and mark all output
@@ -32,7 +32,7 @@ Fakes are deterministic, offline, cost 0, record usage rows (`provider = fake`) 
 | Control | Where |
 |---|---|
 | Global emergency kill switch | `/admin/api-usage-logs` header action → `system_settings.api.kill_switch` |
-| Global daily budget (micro-USD) | same page; default from `VISIBORA_DAILY_API_BUDGET_MICROS` (5 USD) |
+| Global daily budget (micro-USD) | same page; default from `VISILUMO_DAILY_API_BUDGET_MICROS` (5 USD) |
 | Per-provider enable + daily budget | `/admin/provider-settings` |
 | Per-organization quotas | plan limits + `usage_counters` via `EntitlementService::consume()` |
 | Scan dedup & no concurrent duplicates | `scans.dedup_key`, unique `scans.active_lock`, unique queued jobs (Phase 2) |

@@ -20,16 +20,16 @@ run `composer check-platform-reqs --no-dev` on the server during deploy instead.
 APP_ENV=production
 APP_DEBUG=false
 APP_LOCALE=he
-APP_URL=https://app.visibora.example   # real domain
+APP_URL=https://app.visilumo.example   # real domain
 DB_CONNECTION=mysql
 QUEUE_CONNECTION=database
 CACHE_STORE=database
 SESSION_DRIVER=database
 SESSION_SECURE_COOKIE=true
-VISIBORA_PROVIDER_DRIVER=fake           # switch per provider only after Phase 2 verification
-VISIBORA_PAYMENT_DRIVER=fake
-VISIBORA_INVOICE_DRIVER=fake
-VISIBORA_DAILY_API_BUDGET_MICROS=5000000
+VISILUMO_PROVIDER_DRIVER=fake           # switch per provider only after Phase 2 verification
+VISILUMO_PAYMENT_DRIVER=fake
+VISILUMO_INVOICE_DRIVER=fake
+VISILUMO_DAILY_API_BUDGET_MICROS=5000000
 ```
 
 ## Deploy script

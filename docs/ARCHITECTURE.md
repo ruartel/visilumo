@@ -59,7 +59,7 @@ default plan. `NULL` = unlimited, `0` = disabled, no row = disabled. Count limit
 ## External providers
 Six interfaces: `AiProviderInterface`, `SearchProviderInterface`, `BusinessDataProviderInterface`,
 `WebsiteAuditProviderInterface`, `PaymentProviderInterface`, `InvoiceProviderInterface`.
-`IntegrationServiceProvider` binds each to the driver configured in `config/visibora.php`
+`IntegrationServiceProvider` binds each to the driver configured in `config/visilumo.php`
 (`fake` only in Phase 1; unknown drivers throw at resolution). DTOs are immutable `readonly` classes.
 See `API_PROVIDERS.md`.
 

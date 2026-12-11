@@ -32,7 +32,7 @@ class AppServiceProvider extends ServiceProvider
         Livewire::addPersistentMiddleware([SetLocale::class, ResolveCurrentOrganization::class]);
 
         RateLimiter::for('business-writes', function (Request $request) {
-            return Limit::perMinute((int) config('visibora.rate_limits.business_writes_per_minute', 30))
+            return Limit::perMinute((int) config('visilumo.rate_limits.business_writes_per_minute', 30))
                 ->by($request->user()?->getKey() ?: $request->ip());
         });
 

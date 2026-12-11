@@ -1,6 +1,6 @@
 <?php
 
-// Hebrew validation messages for the rules used by Visibora. Missing keys fall back to English.
+// Hebrew validation messages for the rules used by Visilumo. Missing keys fall back to English.
 return [
     'accepted' => 'יש לאשר את השדה :attribute.',
     'array' => 'השדה :attribute חייב להיות מערך.',
