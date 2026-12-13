@@ -16,6 +16,9 @@ final readonly class BusinessData
         public string $locale = 'he',
         public BusinessStatus $status = BusinessStatus::Active,
         public ?LocationData $primaryLocation = null,
+        /** weekly|monthly|null; only applied when $setsScanFrequency (the edit form sends it, create does not). */
+        public ?string $scanFrequency = null,
+        public bool $setsScanFrequency = false,
     ) {}
 
     /** @param array<string, mixed> $validated */
@@ -33,6 +36,8 @@ final readonly class BusinessData
             primaryLocation: ! empty($validated['city'])
                 ? new LocationData(city: $validated['city'], addressLine: $validated['address_line'] ?? null)
                 : null,
+            scanFrequency: $validated['scan_frequency'] ?? null,
+            setsScanFrequency: array_key_exists('scan_frequency', $validated),
         );
     }
 
@@ -40,6 +45,7 @@ final readonly class BusinessData
     public function attributes(): array
     {
         return [
+            ...($this->setsScanFrequency ? ['scan_frequency' => $this->scanFrequency] : []),
             'name' => $this->name,
             'category' => $this->category,
             'description' => $this->description,

@@ -14,6 +14,7 @@ return [
     'empty' => 'No businesses yet. Add your first business to start tracking its visibility.',
     'usage' => ':count of :limit businesses used',
     'fields' => [
+        'scan_frequency' => 'Automatic scans',
         'name' => 'Business name',
         'category' => 'Category',
         'website_url' => 'Website',
@@ -61,4 +62,10 @@ return [
     'last_scan' => 'Last scan: :date',
     'top_findings' => 'Top findings',
     'all_findings' => 'All findings',
+    'frequency' => [
+        'off' => 'Off',
+        'weekly' => 'Weekly',
+        'monthly' => 'Monthly',
+        'not_in_plan' => 'Automatic scans are not included in your plan.',
+    ],
 ];

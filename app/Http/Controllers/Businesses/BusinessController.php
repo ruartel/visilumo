@@ -70,7 +70,10 @@ class BusinessController extends Controller
     {
         $this->authorize('update', $business);
 
-        return view('businesses.edit', ['business' => $business->load('primaryLocation')] + $this->formOptions());
+        return view('businesses.edit', [
+            'business' => $business->load('primaryLocation'),
+            'autoScans' => app(EntitlementService::class)->limit($business->organization, Feature::ScanFrequencyDays) !== 0,
+        ] + $this->formOptions());
     }
 
     public function update(BusinessRequest $request, Business $business): RedirectResponse

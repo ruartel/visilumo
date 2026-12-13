@@ -53,6 +53,20 @@
                 @endforeach
             </select>
         </div>
+        <div>
+            <x-input-label for="scan_frequency" :value="__('businesses.fields.scan_frequency')" />
+            @if ($autoScans ?? false)
+                <select id="scan_frequency" name="scan_frequency" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-navy-500 focus:ring-navy-500">
+                    <option value="">{{ __('businesses.frequency.off') }}</option>
+                    @foreach (['weekly', 'monthly'] as $f)
+                        <option value="{{ $f }}" @selected(old('scan_frequency', $b->scan_frequency) === $f)>{{ __('businesses.frequency.'.$f) }}</option>
+                    @endforeach
+                </select>
+                <x-input-error class="mt-2" :messages="$errors->get('scan_frequency')" />
+            @else
+                <p class="mt-2 text-sm text-gray-500">{{ __('businesses.frequency.not_in_plan') }}</p>
+            @endif
+        </div>
     @endif
     <div class="sm:col-span-2">
         <x-input-label for="description" :value="__('businesses.fields.description')" />

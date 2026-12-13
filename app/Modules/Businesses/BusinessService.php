@@ -57,6 +57,9 @@ class BusinessService
     public function update(Business $business, BusinessData $data): Business
     {
         $business->fill($data->attributes());
+        if ($business->isDirty('scan_frequency')) {
+            $business->next_scan_at = null; // reschedule from the next scheduler run
+        }
         $changed = array_keys($business->getDirty());
         $business->save();
 
