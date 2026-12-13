@@ -303,7 +303,7 @@
             <h3 class="font-semibold text-navy text-lg mb-1">{{ __('onboarding.steps.start') }}</h3>
             <p class="text-sm text-gray-500 mb-4">{{ __('onboarding.start.help') }}</p>
             <ul class="mb-6 space-y-1 text-sm text-gray-700 list-disc ps-5">
-                @foreach (\App\Enums\ScanStepKey::forType(\App\Enums\ScanType::FullAudit) as $stepKey)
+                @foreach (\App\Enums\ScanStepKey::forType(\App\Enums\ScanType::Initial) as $stepKey)
                     <li>{{ $stepKey->label() }}</li>
                 @endforeach
             </ul>

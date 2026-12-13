@@ -48,4 +48,17 @@ return [
     'delete' => 'Delete business',
     'delete_confirm' => 'Permanently delete this business and all its data?',
     'delete_help' => 'This permanently deletes the business, its locations, keywords, competitors and scan history.',
+    'tabs' => [
+        'overview' => 'Overview',
+        'search' => 'Search',
+        'website' => 'Website',
+        'competitors' => 'Competitors',
+        'history' => 'History',
+    ],
+    'demo_data' => 'Demo data: this page shows simulated results, not real measurements.',
+    'next_scan' => 'Next scheduled scan: :date',
+    'no_schedule' => 'No scheduled scans',
+    'last_scan' => 'Last scan: :date',
+    'top_findings' => 'Top findings',
+    'all_findings' => 'All findings',
 ];

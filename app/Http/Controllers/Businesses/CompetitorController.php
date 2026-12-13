@@ -9,6 +9,7 @@ use App\Models\Competitor;
 use App\Modules\Audit\AuditLogger;
 use App\Modules\Businesses\BusinessService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 
 class CompetitorController extends Controller
 {
@@ -48,5 +49,15 @@ class CompetitorController extends Controller
         $businesses->dismissCompetitor($competitor);
 
         return back()->with('status', __('scans.competitors.dismissed'));
+    }
+
+    public function monitoring(Request $request, Business $business, Competitor $competitor, BusinessService $businesses): RedirectResponse
+    {
+        $this->authorize('update', $business);
+        abort_unless($competitor->business_id === $business->getKey(), 404);
+
+        $businesses->setCompetitorMonitoring($competitor, $request->boolean('enabled'));
+
+        return back()->with('status', __('competitors.monitoring_updated'));
     }
 }

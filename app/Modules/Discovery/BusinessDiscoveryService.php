@@ -52,7 +52,7 @@ class BusinessDiscoveryService
 
         try {
             /** @var array<string, BusinessProfile> $profiles */
-            $profiles = $this->usage->runFor($business->organization_id, null, function () use ($names, $business, $city, $address) {
+            $profiles = $this->usage->runFor($business->organization_id, $this->usage->scanId(), function () use ($names, $business, $city, $address) {
                 $found = [];
                 foreach ($names as $name) {
                     $lookup = new BusinessLookup(
@@ -72,7 +72,7 @@ class BusinessDiscoveryService
                 }
 
                 return $found;
-            });
+            }, $business->getKey(), auth()->id());
         } catch (ApiCallBlocked) {
             throw DiscoveryUnavailable::blocked();
         }

@@ -14,7 +14,9 @@ use App\Modules\Audit\AuditLogger;
 use App\Modules\Billing\EntitlementService;
 use App\Modules\Billing\Exceptions\FeatureLimitExceeded;
 use App\Modules\Businesses\Data\BusinessData;
+use App\Modules\Businesses\Data\KeywordData;
 use App\Modules\Businesses\Data\LocationData;
+use App\Modules\Discovery\Support\Normalizer;
 use Illuminate\Support\Facades\DB;
 
 class BusinessService
@@ -92,9 +94,10 @@ class BusinessService
     }
 
     /** @throws FeatureLimitExceeded */
-    public function addKeyword(Business $business, string $keyword, ?string $locale = null): BusinessKeyword
+    public function addKeyword(Business $business, KeywordData|string $data, ?string $locale = null): BusinessKeyword
     {
-        $keyword = $this->normalizeKeyword($keyword);
+        $data = is_string($data) ? new KeywordData($data, locale: $locale) : $data;
+        $keyword = $this->normalizeKeyword($data->keyword);
 
         $this->entitlements->ensureAllowsAnother(
             $business->organization,
@@ -102,13 +105,22 @@ class BusinessService
             $business->keywords()->count(),
         );
 
-        $locale ??= $business->locale;
+        $locale = $data->locale ?? $business->locale;
         $existing = $business->keywords()->where('keyword', $keyword)->where('locale', $locale)->first();
         if ($existing) {
             return $existing;
         }
 
-        $model = new BusinessKeyword(['keyword' => $keyword, 'locale' => $locale, 'is_active' => true]);
+        $model = new BusinessKeyword([
+            'keyword' => $keyword,
+            'locale' => $locale,
+            'is_active' => true,
+            'intent' => $data->intent,
+            'device' => in_array($data->device, KeywordData::DEVICES, true) ? $data->device : 'mobile',
+            'priority' => in_array($data->priority, KeywordData::PRIORITIES, true) ? $data->priority : 2,
+            'location' => $data->location,
+            'source' => $data->source,
+        ]);
         $model->business()->associate($business);
         $model->organization_id = $business->organization_id;
         $model->save();
@@ -116,6 +128,13 @@ class BusinessService
         $this->audit->log('business.keyword_added', $business, ['keyword' => $keyword]);
 
         return $model;
+    }
+
+    /** Paused keywords stay in the list (and count towards the plan limit) but are not scanned. */
+    public function setKeywordActive(BusinessKeyword $keyword, bool $active): void
+    {
+        $keyword->update(['is_active' => $active]);
+        $this->audit->log($active ? 'business.keyword_resumed' : 'business.keyword_paused', $keyword->business, ['keyword' => $keyword->keyword]);
     }
 
     public function removeKeyword(BusinessKeyword $keyword): void
@@ -139,7 +158,7 @@ class BusinessService
             $business->activeCompetitors()->count(),
         );
 
-        $competitor = new Competitor(['name' => trim($name), 'website_url' => $websiteUrl, 'source' => 'manual']);
+        $competitor = new Competitor(['name' => trim($name), 'website_url' => $websiteUrl, 'domain' => Normalizer::domain($websiteUrl), 'source' => 'manual', 'status' => CompetitorStatus::Active, 'monitoring_enabled' => true, 'confirmed_at' => now()]);
         $competitor->business()->associate($business);
         $competitor->organization_id = $business->organization_id;
         $competitor->save();
@@ -167,7 +186,7 @@ class BusinessService
             Organization::query()->whereKey($organization->getKey())->lockForUpdate()->first();
             $this->entitlements->ensureAllowsAnother($organization, Feature::MaxCompetitorsPerBusiness, $business->activeCompetitors()->count());
 
-            $competitor->forceFill(['status' => CompetitorStatus::Active, 'is_active' => true])->save();
+            $competitor->forceFill(['status' => CompetitorStatus::Active, 'is_active' => true, 'monitoring_enabled' => true, 'confirmed_at' => now(), 'rejected_at' => null])->save();
             $this->audit->log('business.competitor_accepted', $business, ['competitor' => $competitor->name]);
 
             return $competitor;
@@ -176,8 +195,20 @@ class BusinessService
 
     public function dismissCompetitor(Competitor $competitor): Competitor
     {
-        $competitor->forceFill(['status' => CompetitorStatus::Dismissed, 'is_active' => false])->save();
+        $competitor->forceFill(['status' => CompetitorStatus::Dismissed, 'is_active' => false, 'monitoring_enabled' => false, 'rejected_at' => now()])->save();
         $this->audit->log('business.competitor_dismissed', $competitor->business, ['competitor' => $competitor->name]);
+
+        return $competitor;
+    }
+
+    /** Keeps a confirmed competitor but stops (or resumes) collecting its metrics in future scans. */
+    public function setCompetitorMonitoring(Competitor $competitor, bool $enabled): Competitor
+    {
+        if ($competitor->status !== CompetitorStatus::Active) {
+            return $competitor;
+        }
+        $competitor->forceFill(['monitoring_enabled' => $enabled])->save();
+        $this->audit->log('business.competitor_monitoring', $competitor->business, ['competitor' => $competitor->name, 'enabled' => $enabled]);
 
         return $competitor;
     }

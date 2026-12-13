@@ -4,6 +4,7 @@ namespace Tests\Feature\Integrations;
 
 use App\Enums\BillingInterval;
 use App\Enums\DataProvenance;
+use App\Enums\SearchResultType;
 use App\Models\ApiUsageLog;
 use App\Models\ProviderSetting;
 use App\Modules\Billing\Contracts\InvoiceProviderInterface;
@@ -21,11 +22,11 @@ use App\Modules\Integrations\Contracts\SearchProviderInterface;
 use App\Modules\Integrations\Contracts\WebsiteAuditProviderInterface;
 use App\Modules\Integrations\Data\AiRequest;
 use App\Modules\Integrations\Data\BusinessLookup;
-use App\Modules\Integrations\Data\SearchQuery;
+use App\Modules\Integrations\Data\SearchRequest;
+use App\Modules\Integrations\Data\WebsiteAuditRequest;
 use App\Modules\Integrations\Exceptions\ApiCallBlocked;
 use App\Modules\Integrations\Fakes\FakeAiProvider;
 use App\Modules\Integrations\Support\ApiCostGuard;
-use App\Modules\Security\UnsafeUrlException;
 use App\Modules\Settings\SystemSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use InvalidArgumentException;
@@ -57,15 +58,15 @@ class ProvidersTest extends TestCase
     public function test_fake_outputs_are_marked_simulated_and_usage_is_recorded(): void
     {
         $ai = app(AiProviderInterface::class)->generate(new AiRequest('test', 'Summarize.', ['website' => 'Hello'], 'en'));
-        $search = app(SearchProviderInterface::class)->search(new SearchQuery('dentist haifa'));
+        $search = app(SearchProviderInterface::class)->search(new SearchRequest('dentist haifa'));
         $places = app(BusinessDataProviderInterface::class)->findBusinesses(new BusinessLookup('Demo', 'Haifa'));
         $reviews = app(BusinessDataProviderInterface::class)->getReviews($places[0]->providerId);
-        $audit = app(WebsiteAuditProviderInterface::class)->audit('https://demo.example.com');
+        $audit = app(WebsiteAuditProviderInterface::class)->audit(new WebsiteAuditRequest('https://demo.example.com'));
 
         $this->assertSame(DataProvenance::Simulated, $ai->provenance);
         $this->assertStringContainsString('SIMULATED', $ai->text);
         $this->assertSame(DataProvenance::Simulated, $search->provenance);
-        $this->assertCount(20, $search->items, 'Fake returns up to the requested depth (default 20).');
+        $this->assertCount(20, $search->ofType(SearchResultType::Organic), 'Fake returns organic results up to the requested depth (default 20).');
         $this->assertSame(DataProvenance::Simulated, $places[0]->provenance);
         $this->assertSame(DataProvenance::Simulated, $reviews->provenance);
         foreach ($reviews->reviews as $review) {
@@ -80,18 +81,22 @@ class ProvidersTest extends TestCase
     public function test_search_results_are_deterministic_and_position_is_never_guessed(): void
     {
         $provider = app(SearchProviderInterface::class);
-        $a = $provider->search(new SearchQuery('pizza'));
-        $b = $provider->search(new SearchQuery('pizza'));
+        $a = $provider->search(new SearchRequest('pizza'));
+        $b = $provider->search(new SearchRequest('pizza'));
 
         $this->assertEquals($a->items, $b->items);
-        $this->assertSame(1, $a->positionOf($a->items[0]->domain));
+        $this->assertSame(1, $a->positionOf($a->ofType(SearchResultType::Organic)[0]->domain));
         $this->assertNull($a->positionOf('not-in-results.example.org'));
     }
 
-    public function test_fake_website_audit_rejects_unsafe_urls(): void
+    public function test_fake_website_audit_refuses_unsafe_urls(): void
     {
-        $this->expectException(UnsafeUrlException::class);
-        app(WebsiteAuditProviderInterface::class)->audit('http://127.0.0.1/');
+        $report = app(WebsiteAuditProviderInterface::class)->audit(new WebsiteAuditRequest('http://127.0.0.1/'));
+
+        $this->assertSame('blocked', $report->status);
+        $this->assertSame('unsafe_url', $report->error);
+        $this->assertSame([], $report->pages);
+        $this->assertSame(0, ApiUsageLog::count());
     }
 
     public function test_cost_guard_blocks_calls_when_kill_switch_is_active(): void
@@ -110,28 +115,25 @@ class ProvidersTest extends TestCase
         app(ApiCostGuard::class)->ensureAllowed('openai');
     }
 
-    public function test_cost_guard_enforces_provider_and_global_daily_budgets(): void
+    public function test_cost_guard_requires_paid_apis_to_be_enabled_explicitly(): void
     {
-        ProviderSetting::create(['provider' => 'openai', 'is_enabled' => true, 'daily_budget_micros' => 1_000]);
+        ProviderSetting::create(['provider' => 'dataforseo', 'is_enabled' => true]);
         $guard = app(ApiCostGuard::class);
 
-        $guard->ensureAllowed('openai'); // nothing spent yet
-
-        ApiUsageLog::create(['provider' => 'openai', 'operation' => 'x', 'cost_micros' => 1_000]);
+        config(['visilumo.paid_apis_enabled' => false]);
         try {
-            $guard->ensureAllowed('openai');
-            $this->fail('Provider budget should be exhausted.');
-        } catch (ApiCallBlocked) {
+            $guard->ensureAllowed('dataforseo');
+            $this->fail('Paid APIs must be off by default.');
+        } catch (ApiCallBlocked $e) {
+            $this->assertSame('paid_apis_disabled', $e->reason);
         }
 
-        // Yesterday's spend does not count.
-        $this->travel(1)->days();
-        $guard->ensureAllowed('openai');
+        config(['visilumo.paid_apis_enabled' => true]);
+        $guard->ensureAllowed('dataforseo');
 
-        app(SystemSettings::class)->set(SystemSettings::DAILY_API_BUDGET_MICROS, 500);
-        ApiUsageLog::create(['provider' => 'google_places', 'operation' => 'x', 'cost_micros' => 600]);
+        // No provider_settings row = disabled.
         $this->expectException(ApiCallBlocked::class);
-        $guard->ensureAllowed('openai');
+        $guard->ensureAllowed('google_places');
     }
 
     public function test_fake_payment_checkout_is_idempotent(): void

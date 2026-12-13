@@ -14,4 +14,9 @@ return [
     'reputation_analysis' => 'Reputation analysis',
     'ai_recommendations' => 'AI recommendations',
     'scheduled_audits' => 'Scheduled recurring audits',
+    'max_pages_per_audit' => 'Pages per website audit',
+    'max_results_per_query' => 'Search results checked per keyword',
+    'monthly_pagespeed_requests' => 'PageSpeed tests per month',
+    'scan_frequency_days' => 'Days between automatic scans',
+    'api_budget_micros_per_month' => 'Monthly data budget (micro-USD)',
 ];

@@ -8,13 +8,13 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 #[Signature('scans:recover-stale')]
-#[Description('Fail scans that stopped reporting progress, releasing their locks, budget and quota')]
+#[Description('Resume (once) or fail scans that stopped reporting progress, releasing their locks and quota')]
 class RecoverStaleScans extends Command
 {
     public function handle(ScanService $scans): int
     {
-        $count = $scans->recoverStale();
-        $this->info("Recovered {$count} stale scan(s).");
+        [$resumed, $failed] = $scans->recoverStale();
+        $this->info("Resumed {$resumed} and failed {$failed} stale scan(s).");
 
         return self::SUCCESS;
     }

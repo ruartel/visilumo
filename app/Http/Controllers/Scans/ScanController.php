@@ -22,8 +22,9 @@ class ScanController extends Controller
 
         return view('scans.index', [
             'business' => $business,
-            'scans' => $business->scans()->latest('id')->paginate(20),
-            'history' => $business->scores()->oldest('id')->limit(50)->get(['score', 'created_at', 'simulated']),
+            'scans' => $business->scans()->with('businessScore')->latest('id')->paginate(20),
+            'history' => $business->scores()->whereNotNull('overall')->oldest('computed_at')->limit(50)
+                ->get(['id', 'scan_id', 'overall', 'coverage', 'is_partial', 'simulated', 'version', 'computed_at']),
         ]);
     }
 

@@ -11,8 +11,9 @@ return [
     'locales' => ['he', 'en'],
 
     /*
-    | Provider drivers. Phase 1 ships only "fake" drivers. Real drivers are added in
-    | Phase 2 after verifying each provider's official documentation and terms.
+    | Provider drivers. Every driver defaults to "fake" (offline, free, Simulated data).
+    | Real drivers: search=dataforseo, business_data=google_places, performance=pagespeed,
+    | website_audit=native (Visilumo's own crawler, no paid API).
     | Any unknown driver fails fast at boot instead of silently calling a paid API.
     */
     'providers' => [
@@ -20,8 +21,59 @@ return [
         'search' => env('VISILUMO_SEARCH_DRIVER', env('VISILUMO_PROVIDER_DRIVER', 'fake')),
         'business_data' => env('VISILUMO_BUSINESS_DATA_DRIVER', env('VISILUMO_PROVIDER_DRIVER', 'fake')),
         'website_audit' => env('VISILUMO_WEBSITE_AUDIT_DRIVER', env('VISILUMO_PROVIDER_DRIVER', 'fake')),
+        'performance' => env('VISILUMO_PERFORMANCE_DRIVER', env('VISILUMO_PROVIDER_DRIVER', 'fake')),
         'payment' => env('VISILUMO_PAYMENT_DRIVER', 'fake'),
         'invoice' => env('VISILUMO_INVOICE_DRIVER', 'fake'),
+    ],
+
+    /*
+    | Paid external requests must be explicitly enabled: this flag AND an enabled row in
+    | provider_settings (admin panel) are both required before any paid call is made.
+    | In the "testing" environment paid drivers can never be bound.
+    */
+    'paid_apis_enabled' => (bool) env('VISILUMO_PAID_APIS_ENABLED', false),
+
+    /*
+    | Credentials for real drivers. Values in provider_settings.credentials (encrypted, admin panel)
+    | take precedence. Never commit real values.
+    */
+    'credentials' => [
+        'google_places' => ['api_key' => env('GOOGLE_PLACES_API_KEY')],
+        'google_pagespeed' => ['api_key' => env('GOOGLE_PAGESPEED_API_KEY')],
+        'dataforseo' => ['login' => env('DATAFORSEO_LOGIN'), 'password' => env('DATAFORSEO_PASSWORD')],
+    ],
+
+    'google_places' => [
+        // Reviews are an Enterprise + Atmosphere field (higher SKU). Off by default.
+        'include_reviews' => (bool) env('VISILUMO_PLACES_INCLUDE_REVIEWS', false),
+    ],
+
+    'dataforseo' => [
+        // Verify codes with GET /v3/serp/google/locations and /v3/serp/google/languages before enabling.
+        'location_codes' => ['IL' => (int) env('DATAFORSEO_LOCATION_CODE_IL', 2376)],
+        'language_codes' => ['he' => 'he', 'en' => 'en'],
+    ],
+
+    /*
+    | HTTP behaviour of provider drivers. Retries apply to connection errors, 429 and 5xx only,
+    | with exponential backoff (base_ms * 2^attempt). rate_limits are requests per minute per provider.
+    */
+    'http' => [
+        'connect_timeout' => 5,
+        'timeouts' => ['default' => 20, 'google_pagespeed' => 90, 'dataforseo' => 60],
+        'retries' => 2,
+        'retry_base_ms' => 500,
+        'rate_limits' => ['default' => 60, 'google_places' => 300, 'google_pagespeed' => 60, 'dataforseo' => 120],
+    ],
+
+    /*
+    | Response caching (deduplication of identical requests). Only for providers whose terms allow it.
+    | Google Places content may not be cached (only place IDs may be stored): keep it at 0.
+    */
+    'response_cache_minutes' => [
+        'google_places' => 0,
+        'google_pagespeed' => (int) env('VISILUMO_PAGESPEED_CACHE_MINUTES', 720),
+        'dataforseo' => (int) env('VISILUMO_SEARCH_CACHE_MINUTES', 720),
     ],
 
     'cost_control' => [
@@ -30,6 +82,13 @@ return [
         // Global daily budget in micro-USD (1 USD = 1,000,000). NULL = no global cap.
         'daily_budget_micros' => env('VISILUMO_DAILY_API_BUDGET_MICROS') !== null
             ? (int) env('VISILUMO_DAILY_API_BUDGET_MICROS') : 5_000_000,
+        // Global monthly budget in micro-USD. NULL = no monthly cap.
+        'monthly_budget_micros' => env('VISILUMO_MONTHLY_API_BUDGET_MICROS') !== null
+            ? (int) env('VISILUMO_MONTHLY_API_BUDGET_MICROS') : 100_000_000,
+        // Hard cap for one scan in micro-USD (all providers together).
+        'scan_budget_micros' => (int) env('VISILUMO_SCAN_BUDGET_MICROS', 500_000),
+        // Reservations still open after this many minutes are settled at their estimate by api:reconcile.
+        'stale_reservation_minutes' => 30,
     ],
 
     'billing' => [
@@ -53,17 +112,89 @@ return [
     ],
 
     'scans' => [
+        // Upper bound; the plan's max_results_per_query is applied on top.
         'search_depth' => 20,
-        'website_strategy' => 'mobile',
         'max_competitor_suggestions' => 5,
-        // Running scans not updated for this long are failed by scans:recover-stale.
+        // Running scans not updated for this long are resumed once, then failed, by scans:recover-stale.
         'stale_after_minutes' => 60,
+        'max_recoveries' => 1,
+        'step_tries' => 3,
+        'step_backoff_seconds' => [30, 120, 300],
+        // Steps of each scan type (order is fixed by App\Enums\ScanStepKey).
+        'profiles' => [
+            'initial' => ['steps' => ['discover_business', 'fetch_business_details', 'collect_search_results', 'audit_website', 'fetch_pagespeed', 'discover_competitors', 'collect_competitor_metrics', 'normalize_results', 'calculate_score']],
+            'full' => ['steps' => ['fetch_business_details', 'collect_search_results', 'audit_website', 'fetch_pagespeed', 'discover_competitors', 'collect_competitor_metrics', 'normalize_results', 'calculate_score']],
+            'manual' => ['steps' => ['fetch_business_details', 'collect_search_results', 'audit_website', 'fetch_pagespeed', 'discover_competitors', 'collect_competitor_metrics', 'normalize_results', 'calculate_score']],
+            'scheduled' => ['steps' => ['fetch_business_details', 'collect_search_results', 'audit_website', 'fetch_pagespeed', 'collect_competitor_metrics', 'normalize_results', 'calculate_score']],
+            'free' => ['steps' => ['fetch_business_details', 'collect_search_results', 'audit_website', 'fetch_pagespeed', 'normalize_results', 'calculate_score'], 'max_keywords' => 3, 'max_pages' => 1, 'strategies' => ['mobile']],
+            'competitor' => ['steps' => ['discover_competitors', 'collect_competitor_metrics', 'normalize_results']],
+            'website_only' => ['steps' => ['audit_website', 'fetch_pagespeed', 'normalize_results', 'calculate_score']],
+        ],
+        'pagespeed_strategies' => ['mobile', 'desktop'],
+        // Competitor metrics: PageSpeed on competitor sites costs one request per competitor and strategy.
+        'competitor_pagespeed' => true,
+        'competitor_audit_pages' => 1,
         // Directories, social networks and marketplaces are not competitors.
         'competitor_excluded_domains' => [
             'google.com', 'facebook.com', 'instagram.com', 'youtube.com', 'tiktok.com', 'linkedin.com',
             'wikipedia.org', 'waze.com', 'tripadvisor.com', 'yelp.com', 'x.com', 'twitter.com',
             'b144.co.il', 'd.co.il', 'zap.co.il', 'easy.co.il', 'rest.co.il', 'midrag.co.il', 'yad2.co.il',
         ],
+        // Domains treated as directories for "directory search" evidence.
+        'directory_domains' => ['b144.co.il', 'd.co.il', 'easy.co.il', 'zap.co.il', 'rest.co.il', 'midrag.co.il', 'tripadvisor.com', 'yelp.com'],
+    ],
+
+    /*
+    | Native website audit. Page limits come from the plan (max_pages_per_audit); these are hard caps.
+    */
+    'website_audit' => [
+        'user_agent' => 'VisilumoBot/1.0 (+https://visilumo.com/bot)',
+        'max_pages' => 20,
+        'max_depth' => 3,
+        'max_redirects' => 5,
+        'timeout_seconds' => 10,
+        'connect_timeout_seconds' => 5,
+        'max_total_seconds' => 120,
+        'max_response_bytes' => 2_000_000,
+        // Body is decoded by the HTTP client; this caps the decompressed size (zip-bomb protection).
+        'max_decompressed_bytes' => 5_000_000,
+        'max_link_checks' => 30,
+        'allowed_ports' => [80, 443],
+    ],
+
+    /*
+    | Visilumo Score (deterministic, no AI). Changing weights or formulas requires a new version so
+    | history is only compared between scores of the same version.
+    */
+    'scoring' => [
+        'version' => 'v2',
+        'weights' => [
+            'search' => 30,
+            'profile_completeness' => 20,
+            'website_technical' => 20,
+            'reputation' => 15,
+            'website_performance' => 10,
+            'info_consistency' => 5,
+        ],
+        // Below this coverage (% of total weight with data) the score is shown as provisional.
+        'min_coverage' => 60,
+        // History deltas are shown only when both scores have at least this coverage and differ by at most max_coverage_gap.
+        'max_coverage_gap' => 15,
+    ],
+
+    /*
+    | Retention in days (NULL = keep). Provider content is kept only as long as provider terms allow;
+    | see docs/DATA_RETENTION.md. Google Places content other than place IDs is cleared after
+    | google_places_content_days (Google allows caching latitude/longitude for at most 30 days and does
+    | not allow storing other Places content: set to 0 for the strictest reading).
+    */
+    'retention' => [
+        'google_places_content_days' => (int) env('VISILUMO_PLACES_CONTENT_DAYS', 30),
+        'search_results_days' => 180,
+        'website_audit_pages_days' => 180,
+        'provider_requests_days' => 90,
+        'api_usage_logs_days' => 400,
+        'scan_evidence_days' => 730,
     ],
 
     /*
@@ -74,6 +205,19 @@ return [
     */
     'cost_estimates' => [
         'unknown_operation' => 50_000,
-        'operations' => [],
+        // Example: 'dataforseo' => ['search.query' => 2000]. Set prices from your provider contract;
+        // they are not hard-coded because they change. Fill them in .env or in the admin panel.
+        'operations' => [
+            'google_places' => [
+                'business.find' => env('VISILUMO_PRICE_PLACES_TEXT_SEARCH_MICROS') !== null ? (int) env('VISILUMO_PRICE_PLACES_TEXT_SEARCH_MICROS') : null,
+                'business.get' => env('VISILUMO_PRICE_PLACES_DETAILS_MICROS') !== null ? (int) env('VISILUMO_PRICE_PLACES_DETAILS_MICROS') : null,
+            ],
+            'google_pagespeed' => [
+                'performance.audit' => env('VISILUMO_PRICE_PAGESPEED_MICROS') !== null ? (int) env('VISILUMO_PRICE_PAGESPEED_MICROS') : null,
+            ],
+            'dataforseo' => [
+                'search.query' => env('VISILUMO_PRICE_DATAFORSEO_SERP_MICROS') !== null ? (int) env('VISILUMO_PRICE_DATAFORSEO_SERP_MICROS') : null,
+            ],
+        ],
     ],
 ];

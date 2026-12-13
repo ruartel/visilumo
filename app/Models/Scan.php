@@ -18,7 +18,8 @@ class Scan extends Model
     protected $fillable = [
         'business_id', 'previous_scan_id', 'requested_by', 'type', 'trigger', 'status', 'progress', 'dedup_key',
         'active_lock', 'input', 'result', 'score', 'score_breakdown', 'score_model_version', 'error', 'attempts',
-        'reserved_cost_micros', 'cost_micros', 'quota_consumed', 'started_at', 'finished_at',
+        'estimated_cost_micros', 'cost_micros', 'quota_consumed', 'started_at', 'finished_at', 'current_step', 'scope', 'coverage',
+        'batch_id',
     ];
 
     protected function casts(): array
@@ -32,7 +33,9 @@ class Scan extends Model
             'result' => 'array',
             'score' => 'integer',
             'score_breakdown' => 'array',
-            'reserved_cost_micros' => 'integer',
+            'estimated_cost_micros' => 'integer',
+            'scope' => 'array',
+            'coverage' => 'integer',
             'cost_micros' => 'integer',
             'quota_consumed' => 'boolean',
             'started_at' => 'datetime',
@@ -64,16 +67,52 @@ class Scan extends Model
         return $this->hasMany(ScanStep::class)->orderBy('position');
     }
 
-    /** @return HasMany<ScanKeywordResult, $this> */
-    public function keywordResults(): HasMany
+    /** @return HasMany<SearchQuery, $this> */
+    public function searchQueries(): HasMany
     {
-        return $this->hasMany(ScanKeywordResult::class);
+        return $this->hasMany(SearchQuery::class);
     }
 
-    /** @return HasOne<WebsiteAudit, $this> */
+    /** The business's own website audit (competitor audits have competitor_id set). */
     public function websiteAudit(): HasOne
     {
-        return $this->hasOne(WebsiteAudit::class);
+        return $this->hasOne(WebsiteAudit::class)->whereNull('competitor_id');
+    }
+
+    /** @return HasMany<PerformanceAudit, $this> */
+    public function performanceAudits(): HasMany
+    {
+        return $this->hasMany(PerformanceAudit::class);
+    }
+
+    /** @return HasMany<ScanResult, $this> */
+    public function results(): HasMany
+    {
+        return $this->hasMany(ScanResult::class);
+    }
+
+    /** @return HasMany<ScanFinding, $this> */
+    public function findings(): HasMany
+    {
+        return $this->hasMany(ScanFinding::class);
+    }
+
+    /** @return HasOne<BusinessScore, $this> */
+    public function businessScore(): HasOne
+    {
+        return $this->hasOne(BusinessScore::class);
+    }
+
+    /** @return HasMany<CompetitorSnapshot, $this> */
+    public function competitorSnapshots(): HasMany
+    {
+        return $this->hasMany(CompetitorSnapshot::class);
+    }
+
+    /** Value of a scope setting resolved when the scan started (plan limits + scan profile). */
+    public function scopeValue(string $key, mixed $default = null): mixed
+    {
+        return data_get($this->scope, $key, $default);
     }
 
     /** @return HasMany<Competitor, $this> */

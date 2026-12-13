@@ -66,7 +66,7 @@ class ScanResource extends Resource
                 TextEntry::make('progress')->suffix('%'),
                 TextEntry::make('score')->placeholder('—'),
                 TextEntry::make('cost_micros')->label('Actual cost (USD)')->formatStateUsing($usd),
-                TextEntry::make('reserved_cost_micros')->label('Reserved (USD)')->formatStateUsing($usd),
+                TextEntry::make('estimated_cost_micros')->label('Estimated (USD)')->formatStateUsing($usd),
                 TextEntry::make('attempts'),
                 TextEntry::make('error')->placeholder('—'),
                 TextEntry::make('requester.email')->label('Requested by')->placeholder('system'),
@@ -133,7 +133,7 @@ class ScanResource extends Resource
             ->label('Retry')
             ->color('warning')
             ->requiresConfirmation()
-            ->visible(fn (Scan $record) => in_array($record->status, [ScanStatus::Failed, ScanStatus::Partial, ScanStatus::Cancelled], true))
+            ->visible(fn (Scan $record) => in_array($record->status, [ScanStatus::Failed, ScanStatus::PartiallyCompleted, ScanStatus::Cancelled], true))
             ->action(function (Scan $record) {
                 try {
                     app(ScanService::class)->retry($record);

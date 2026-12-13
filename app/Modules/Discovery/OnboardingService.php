@@ -207,7 +207,7 @@ class OnboardingService
     /** Step 5. Starts the initial full scan and completes onboarding. */
     public function startInitialScan(Business $business, User $actor): Scan
     {
-        $scan = $this->scans->start($business, $actor, ScanType::FullAudit, ScanTrigger::Onboarding);
+        $scan = $this->scans->start($business, $actor, ScanType::Initial, ScanTrigger::Onboarding);
 
         $business->forceFill(['status' => BusinessStatus::Active, 'onboarding_step' => null])->save();
         $this->audit->log('business.onboarding_completed', $business);

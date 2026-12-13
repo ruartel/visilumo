@@ -3,15 +3,25 @@
 namespace App\Livewire;
 
 use App\Enums\CompetitorStatus;
+use App\Enums\FindingStatus;
 use App\Models\Business;
+use App\Models\BusinessScore;
+use App\Models\Competitor;
 use App\Models\Scan;
+use App\Models\ScanFinding;
 use App\Modules\Scans\ScanComparator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
-/** Live scan progress (polls while active) and, once finished, the scan results. */
+/**
+ * Live scan progress (polls while active) and, once finished, the scan summary.
+ *
+ * Livewire update requests do not pass through the `tenant` middleware, so every query here
+ * drops the global scope and adds an explicit organization_id constraint instead (CLAUDE.md rule 1),
+ * and authorization is re-checked on every render.
+ */
 class ScanProgress extends Component
 {
     use AuthorizesRequests;
@@ -36,24 +46,36 @@ class ScanProgress extends Component
             ->whereIn('organization_id', auth()->user()->organizations()->select('organizations.id'))
             ->findOrFail($this->businessId);
         $this->authorize('view', $business);
+        $org = $business->organization_id;
 
         $scan = Scan::withoutGlobalScopes()
-            ->where('organization_id', $business->organization_id)
+            ->where('organization_id', $org)
             ->where('business_id', $business->getKey())
-            ->with(['steps' => fn ($q) => $q->withoutGlobalScopes(), 'keywordResults' => fn ($q) => $q->withoutGlobalScopes(), 'websiteAudit' => fn ($q) => $q->withoutGlobalScopes()])
+            ->with(['steps' => fn ($q) => $q->withoutGlobalScopes()->where('organization_id', $org)->orderBy('id')])
             ->findOrFail($this->scanId);
 
         $finished = $scan->status->hasResults();
+        $score = $finished ? BusinessScore::withoutGlobalScopes()->where('organization_id', $org)
+            ->with(['breakdowns' => fn ($q) => $q->withoutGlobalScopes()->where('organization_id', $org)])
+            ->where('scan_id', $scan->getKey())->first() : null;
+
+        $comparison = $finished ? $comparator->compare($scan) : null;
 
         return view('livewire.scan-progress', [
             'business' => $business,
             'scan' => $scan,
-            'comparison' => $finished ? $comparator->compare($scan) : null,
-            'listing' => $scan->steps->firstWhere(fn ($s) => $s->step->value === 'business_profile'),
-            'suggestions' => $finished
-                ? $scan->discoveredCompetitors()->withoutGlobalScopes()->where('status', CompetitorStatus::Suggested->value)->orderByDesc('discovery_score')->get()
+            'score' => $score,
+            'scoreComparison' => $comparison['score'] ?? null,
+            'keywordChanges' => $comparison['keywords'] ?? [],
+            'findings' => $finished
+                ? ScanFinding::withoutGlobalScopes()->where('organization_id', $org)->where('scan_id', $scan->getKey())
+                    ->where('status', FindingStatus::Open->value)->get()->sortBy(fn ($f) => $f->severity->rank())->take(5)
                 : collect(),
-            'canEdit' => auth()->user()->can('update', $business),
+            'suggestions' => $finished
+                ? Competitor::withoutGlobalScopes()->where('organization_id', $org)->where('business_id', $business->getKey())
+                    ->where('discovered_in_scan_id', $scan->getKey())->where('status', CompetitorStatus::Suggested->value)
+                    ->orderByDesc('relevance_score')->limit(10)->get()
+                : collect(),
         ]);
     }
 }

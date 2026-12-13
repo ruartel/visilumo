@@ -1,0 +1,41 @@
+<?php
+
+return [
+    'title' => 'Search visibility',
+    'types' => [
+        'organic' => 'Organic',
+        'paid' => 'Ads',
+        'local_pack' => 'Map results',
+    ],
+    'keyword' => 'Keyword',
+    'intent' => 'Type',
+    'device' => 'Device',
+    'organic_position' => 'Organic position',
+    'local_pack' => 'Map results',
+    'ads' => 'Ads',
+    'not_found' => 'Not in top :depth',
+    'in_pack' => 'In map results (#:position)',
+    'not_in_pack' => 'Not in map results',
+    'no_pack' => 'No map results shown',
+    'ads_count' => ':count ads',
+    'no_ads' => 'No ads',
+    'your_ad' => 'Your ad at #:position',
+    'failed' => 'Could not be checked',
+    'context' => ':location · :language · :device · top :depth · :date',
+    'country' => 'Israel',
+    'results_for' => 'Results for ":keyword"',
+    'you' => 'You',
+    'competitor' => 'Competitor',
+    'none' => 'No search results in the latest scan.',
+    'separate_note' => 'Organic results, ads and map results are ranked separately and never combined.',
+    'devices' => [
+        'mobile' => 'Mobile',
+        'desktop' => 'Desktop',
+    ],
+    'summary' => [
+        'checked' => 'Keywords checked',
+        'top3' => 'In top 3',
+        'top10' => 'In top 10',
+        'local' => 'In map results',
+    ],
+];

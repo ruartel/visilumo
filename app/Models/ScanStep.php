@@ -14,6 +14,7 @@ class ScanStep extends Model
 
     protected $fillable = [
         'scan_id', 'step', 'position', 'status', 'attempts', 'summary', 'reason', 'error', 'started_at', 'finished_at',
+        'is_optional', 'duration_ms',
     ];
 
     protected function casts(): array

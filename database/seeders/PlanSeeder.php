@@ -51,6 +51,8 @@ class PlanSeeder extends Seeder
                     $f(Feature::MonthlyPdfReports) => 0,
                     $f(Feature::CompetitorMonitoring) => 0, $f(Feature::ReputationAnalysis) => 0,
                     $f(Feature::AiRecommendations) => 1, $f(Feature::ScheduledAudits) => 0,
+                    $f(Feature::MaxPagesPerAudit) => 1, $f(Feature::MaxResultsPerQuery) => 10, $f(Feature::MonthlyPagespeedRequests) => 2,
+                    $f(Feature::ScanFrequencyDays) => 0, $f(Feature::ApiBudgetMicrosPerMonth) => 200_000,
                 ],
             ],
             [
@@ -67,6 +69,8 @@ class PlanSeeder extends Seeder
                     $f(Feature::MonthlyPdfReports) => 1,
                     $f(Feature::CompetitorMonitoring) => 1, $f(Feature::ReputationAnalysis) => 1,
                     $f(Feature::AiRecommendations) => 1, $f(Feature::ScheduledAudits) => 0,
+                    $f(Feature::MaxPagesPerAudit) => 5, $f(Feature::MaxResultsPerQuery) => 20, $f(Feature::MonthlyPagespeedRequests) => 10,
+                    $f(Feature::ScanFrequencyDays) => 0, $f(Feature::ApiBudgetMicrosPerMonth) => 1_000_000,
                 ],
             ],
             [
@@ -84,6 +88,8 @@ class PlanSeeder extends Seeder
                     $f(Feature::MonthlyPdfReports) => 4,
                     $f(Feature::CompetitorMonitoring) => 1, $f(Feature::ReputationAnalysis) => 1,
                     $f(Feature::AiRecommendations) => 1, $f(Feature::ScheduledAudits) => 1,
+                    $f(Feature::MaxPagesPerAudit) => 5, $f(Feature::MaxResultsPerQuery) => 20, $f(Feature::MonthlyPagespeedRequests) => 60,
+                    $f(Feature::ScanFrequencyDays) => 7, $f(Feature::ApiBudgetMicrosPerMonth) => 3_000_000,
                 ],
             ],
             [
@@ -101,6 +107,8 @@ class PlanSeeder extends Seeder
                     $f(Feature::MonthlyPdfReports) => 15,
                     $f(Feature::CompetitorMonitoring) => 1, $f(Feature::ReputationAnalysis) => 1,
                     $f(Feature::AiRecommendations) => 1, $f(Feature::ScheduledAudits) => 1,
+                    $f(Feature::MaxPagesPerAudit) => 20, $f(Feature::MaxResultsPerQuery) => 50, $f(Feature::MonthlyPagespeedRequests) => 300,
+                    $f(Feature::ScanFrequencyDays) => 7, $f(Feature::ApiBudgetMicrosPerMonth) => 10_000_000,
                 ],
             ],
             [
@@ -116,6 +124,8 @@ class PlanSeeder extends Seeder
                     $f(Feature::MonthlyPdfReports) => 100,
                     $f(Feature::CompetitorMonitoring) => 1, $f(Feature::ReputationAnalysis) => 1,
                     $f(Feature::AiRecommendations) => 1, $f(Feature::ScheduledAudits) => 1,
+                    $f(Feature::MaxPagesPerAudit) => 20, $f(Feature::MaxResultsPerQuery) => 50, $f(Feature::MonthlyPagespeedRequests) => 2000,
+                    $f(Feature::ScanFrequencyDays) => 1, $f(Feature::ApiBudgetMicrosPerMonth) => 50_000_000,
                 ],
             ],
         ];

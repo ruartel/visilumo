@@ -3,14 +3,13 @@
 namespace App\Modules\Integrations\Support;
 
 /**
- * Attribution for API usage rows recorded while work runs for an organization or a scan.
- * Scoped singleton (reset per request/job). Providers stay unaware of scans.
+ * Attribution for API usage and budget reservations while work runs for an organization, business,
+ * user or scan. Scoped singleton (reset per request/job). Providers stay unaware of scans.
  */
 class UsageContext
 {
-    private ?int $organizationId = null;
-
-    private ?int $scanId = null;
+    /** @var array{organization_id?: int, scan_id?: int, business_id?: int, user_id?: int} */
+    private array $attributes = [];
 
     /**
      * @template T
@@ -18,21 +17,36 @@ class UsageContext
      * @param  callable(): T  $callback
      * @return T
      */
-    public function runFor(?int $organizationId, ?int $scanId, callable $callback): mixed
+    public function runFor(?int $organizationId, ?int $scanId, callable $callback, ?int $businessId = null, ?int $userId = null): mixed
     {
-        [$previousOrg, $previousScan] = [$this->organizationId, $this->scanId];
-        [$this->organizationId, $this->scanId] = [$organizationId, $scanId];
+        $previous = $this->attributes;
+        $this->attributes = array_filter([
+            'organization_id' => $organizationId,
+            'scan_id' => $scanId,
+            'business_id' => $businessId,
+            'user_id' => $userId,
+        ], fn ($v) => $v !== null);
 
         try {
             return $callback();
         } finally {
-            [$this->organizationId, $this->scanId] = [$previousOrg, $previousScan];
+            $this->attributes = $previous;
         }
     }
 
-    /** @return array{organization_id?: int, scan_id?: int} */
+    /** @return array{organization_id?: int, scan_id?: int, business_id?: int, user_id?: int} */
     public function attributes(): array
     {
-        return array_filter(['organization_id' => $this->organizationId, 'scan_id' => $this->scanId], fn ($v) => $v !== null);
+        return $this->attributes;
+    }
+
+    public function organizationId(): ?int
+    {
+        return $this->attributes['organization_id'] ?? null;
+    }
+
+    public function scanId(): ?int
+    {
+        return $this->attributes['scan_id'] ?? null;
     }
 }

@@ -8,7 +8,8 @@ use App\Modules\Integrations\Exceptions\ApiCallBlocked;
 use App\Modules\Settings\SystemSettings;
 
 /**
- * Must be called by every real (paid) provider immediately before an outbound request.
+ * Must be called by every real (paid) provider immediately before an outbound request
+ * (ProviderHttpClient does it). Budget limits are enforced atomically by ApiBudgetService.
  * Fake providers do not call it because they cost nothing, but they still record usage.
  */
 class ApiCostGuard
@@ -22,19 +23,14 @@ class ApiCostGuard
             throw ApiCallBlocked::killSwitch();
         }
 
+        if (! config('visilumo.paid_apis_enabled')) {
+            throw ApiCallBlocked::paidApisDisabled();
+        }
+
+        // Paid providers must be explicitly enabled in the admin panel (no row = disabled).
         $setting = ProviderSetting::query()->where('provider', $provider)->first();
-
-        if ($setting && ! $setting->is_enabled) {
+        if (! $setting || ! $setting->is_enabled) {
             throw ApiCallBlocked::providerDisabled($provider);
-        }
-
-        if ($setting?->daily_budget_micros !== null && $this->spentToday($provider) >= $setting->daily_budget_micros) {
-            throw ApiCallBlocked::budgetExceeded($provider);
-        }
-
-        $global = $this->settings->dailyApiBudgetMicros();
-        if ($global !== null && $this->spentToday() >= $global) {
-            throw ApiCallBlocked::budgetExceeded('all');
         }
     }
 

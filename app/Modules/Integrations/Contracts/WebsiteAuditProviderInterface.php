@@ -2,13 +2,17 @@
 
 namespace App\Modules\Integrations\Contracts;
 
-use App\Modules\Integrations\Data\WebsiteAuditResult;
+use App\Modules\Integrations\Data\WebsiteAuditReport;
+use App\Modules\Integrations\Data\WebsiteAuditRequest;
 
-/** Website performance / SEO audits (e.g. Google PageSpeed Insights). */
+/**
+ * Website audit by crawling the site (technical, on-page, conversion checks). Implementations must fetch
+ * only through App\Modules\Security\Http\SafeHttpFetcher, respect robots.txt, never execute JavaScript
+ * and never submit forms.
+ */
 interface WebsiteAuditProviderInterface
 {
     public function key(): string;
 
-    /** @param 'mobile'|'desktop' $strategy */
-    public function audit(string $url, string $strategy = 'mobile', string $locale = 'he'): WebsiteAuditResult;
+    public function audit(WebsiteAuditRequest $request): WebsiteAuditReport;
 }

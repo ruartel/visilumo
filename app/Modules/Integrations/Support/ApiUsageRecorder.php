@@ -4,6 +4,7 @@ namespace App\Modules\Integrations\Support;
 
 use App\Models\ApiUsageLog;
 
+/** Records one provider call (real or fake) with attribution from the current UsageContext. Never pass secrets. */
 class ApiUsageRecorder
 {
     public function __construct(private readonly UsageContext $context) {}

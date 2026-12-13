@@ -11,6 +11,8 @@
         </div>
     </x-slot>
 
+    @include('businesses._nav', ['active' => 'overview'])
+
     @if ($business->isOnboarding())
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 px-4 mb-6">
             <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-gold-50 p-4 text-sm text-gold-700">
@@ -45,41 +47,45 @@
                 </dl>
             </div>
 
+            @include('businesses._score', ['score' => $score, 'comparison' => $comparison])
+
             <div class="bg-white shadow-sm rounded-lg p-6">
-                <div class="flex flex-wrap items-start justify-between gap-4">
-                    <div>
-                        <h3 class="font-semibold text-navy mb-1">{{ __('businesses.visibility') }}</h3>
-                        @if ($business->latest_score !== null)
-                            <div class="flex items-baseline gap-2">
-                                <span class="text-4xl font-bold text-navy tabular-nums">{{ $business->latest_score }}</span>
-                                <span class="text-sm text-gray-400">/ 100</span>
-                                @if ($previousScore !== null && $business->latest_score !== $previousScore)
-                                    @php $d = $business->latest_score - $previousScore; @endphp
-                                    <span class="text-sm font-medium {{ $d > 0 ? 'text-teal-700' : 'text-red-600' }}">{{ $d > 0 ? '+'.$d : $d }}</span>
-                                @endif
-                            </div>
-                            <p class="text-xs text-gray-500">{{ __('businesses.last_scanned', ['date' => $business->last_scanned_at?->translatedFormat('j M Y') ?? '—']) }}</p>
-                        @else
-                            <p class="text-sm text-gray-500">{{ __('businesses.no_scans_yet') }}</p>
-                        @endif
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <div class="text-sm text-gray-600 space-y-0.5">
+                        <p>{{ __('businesses.last_scan', ['date' => $business->last_scanned_at?->translatedFormat('j M Y, H:i') ?? '—']) }}</p>
+                        <p>{{ $business->next_scan_at ? __('businesses.next_scan', ['date' => $business->next_scan_at->translatedFormat('j M Y')]) : __('businesses.no_schedule') }}</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-3">
                         @if ($latestScan)
                             <a href="{{ route('businesses.scans.show', [$business, $latestScan]) }}" class="text-sm text-navy-600 hover:underline">
                                 {{ $latestScan->status->isActive() ? __('scans.view_progress') : __('scans.view_latest') }}
                             </a>
-                            <a href="{{ route('businesses.scans.index', $business) }}" class="text-sm text-navy-600 hover:underline">{{ __('scans.history') }}</a>
                         @endif
                         @can('runScan', $business)
                             @unless ($business->isOnboarding())
-                                <form method="POST" action="{{ route('businesses.scans.store', $business) }}">
+                                <form method="POST" action="{{ route('businesses.scans.store', $business) }}" class="flex items-center gap-2">
                                     @csrf
+                                    <label for="scan-type" class="sr-only">{{ __('scans.run_type') }}</label>
+                                    <select id="scan-type" name="type" class="rounded-md border-gray-300 text-sm">
+                                        @foreach (\App\Enums\ScanType::userStartable() as $type)
+                                            <option value="{{ $type->value }}">{{ $type->label() }}</option>
+                                        @endforeach
+                                    </select>
                                     <button class="inline-flex items-center rounded-md bg-gold px-4 py-2 text-sm font-semibold text-navy hover:bg-gold-400">{{ __('scans.run') }}</button>
                                 </form>
                             @endunless
                         @endcan
                     </div>
                 </div>
+            </div>
+
+            <div class="bg-white shadow-sm rounded-lg p-6">
+                <h3 class="font-semibold text-navy mb-2">{{ __('businesses.top_findings') }}</h3>
+                <p class="mb-2 text-xs text-gray-500">{{ __('findings.disclaimer') }}</p>
+                @include('businesses._findings', ['findings' => $findings])
+                @if ($scan)
+                    <a href="{{ route('businesses.scans.show', [$business, $scan]) }}" class="mt-2 inline-block text-sm text-navy-600 hover:underline">{{ __('businesses.all_findings') }}</a>
+                @endif
             </div>
         </div>
 
@@ -90,7 +96,10 @@
             </div>
 
             <div class="bg-white shadow-sm rounded-lg p-6">
-                <h3 class="font-semibold text-gray-800 mb-4">{{ __('businesses.competitors') }}</h3>
+                <div class="mb-4 flex items-center justify-between">
+                    <h3 class="font-semibold text-gray-800">{{ __('businesses.competitors') }}</h3>
+                    <a href="{{ route('businesses.competitors.index', $business) }}" class="text-xs text-navy-600 hover:underline">{{ __('businesses.tabs.competitors') }}</a>
+                </div>
                 <ul class="space-y-2 mb-4">
                     @forelse ($business->activeCompetitors as $competitor)
                         <li class="flex items-center justify-between text-sm">

@@ -112,6 +112,14 @@ class FakeBusinessDataProvider implements BusinessDataProviderInterface
             rating: round(3.5 + ($seed % 15) / 10, 1),
             reviewCount: 3 + $seed % 120,
             category: $data['category'] ?? null,
+            categories: array_values(array_filter([$data['category'] ?? null])),
+            businessStatus: 'OPERATIONAL',
+            openingHours: $seed % 3 === 0 ? null : ['[Simulated] Sunday: 9:00 AM - 6:00 PM', '[Simulated] Monday: 9:00 AM - 6:00 PM'],
+            mapsUrl: null,
+            reviews: [
+                new Review(5, '[Simulated review] Great service.', 'Simulated User A', new DateTimeImmutable('-10 days'), 'en'),
+                new Review(4, '[Simulated review] Good, a bit slow.', 'Simulated User B', new DateTimeImmutable('-30 days'), 'en'),
+            ],
         );
     }
 }

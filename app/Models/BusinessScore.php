@@ -5,21 +5,24 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToOrganization;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/** Visibility score history (one row per scored scan). */
+/** Visilumo Score history: one row per scored scan, with per-category breakdowns. */
 class BusinessScore extends Model
 {
     use BelongsToOrganization;
 
-    protected $fillable = ['business_id', 'scan_id', 'score', 'coverage', 'components', 'simulated', 'model_version'];
+    protected $fillable = ['business_id', 'scan_id', 'overall', 'coverage', 'is_partial', 'simulated', 'version', 'weights', 'computed_at'];
 
     protected function casts(): array
     {
         return [
-            'score' => 'integer',
+            'overall' => 'integer',
             'coverage' => 'integer',
-            'components' => 'array',
+            'is_partial' => 'boolean',
             'simulated' => 'boolean',
+            'weights' => 'array',
+            'computed_at' => 'datetime',
         ];
     }
 
@@ -33,5 +36,11 @@ class BusinessScore extends Model
     public function scan(): BelongsTo
     {
         return $this->belongsTo(Scan::class);
+    }
+
+    /** @return HasMany<ScoreBreakdown, $this> */
+    public function breakdowns(): HasMany
+    {
+        return $this->hasMany(ScoreBreakdown::class);
     }
 }

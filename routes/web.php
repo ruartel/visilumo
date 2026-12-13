@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\Businesses\BusinessController;
+use App\Http\Controllers\Businesses\BusinessInsightsController;
 use App\Http\Controllers\Businesses\CompetitorController;
+use App\Http\Controllers\Businesses\FindingController;
 use App\Http\Controllers\Businesses\OnboardingController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LocaleController;
@@ -46,6 +48,9 @@ Route::middleware(['auth', 'verified', 'tenant'])->group(function () {
     Route::get('/businesses/{business}/scans', [ScanController::class, 'index'])->name('businesses.scans.index');
     Route::get('/businesses/{business}/scans/{scan}', [ScanController::class, 'show'])->name('businesses.scans.show');
     Route::get('/businesses/{business}', [BusinessController::class, 'show'])->name('businesses.show');
+    Route::get('/businesses/{business}/search', [BusinessInsightsController::class, 'search'])->name('businesses.search');
+    Route::get('/businesses/{business}/website', [BusinessInsightsController::class, 'website'])->name('businesses.website');
+    Route::get('/businesses/{business}/competitors', [BusinessInsightsController::class, 'competitors'])->name('businesses.competitors.index');
     Route::get('/businesses/{business}/edit', [BusinessController::class, 'edit'])->name('businesses.edit');
 
     Route::middleware('throttle:business-writes')->group(function () {
@@ -56,6 +61,8 @@ Route::middleware(['auth', 'verified', 'tenant'])->group(function () {
         Route::delete('/businesses/{business}/competitors/{competitor}', [CompetitorController::class, 'destroy'])->name('businesses.competitors.destroy');
         Route::post('/businesses/{business}/competitors/{competitor}/accept', [CompetitorController::class, 'accept'])->name('businesses.competitors.accept');
         Route::post('/businesses/{business}/competitors/{competitor}/dismiss', [CompetitorController::class, 'dismiss'])->name('businesses.competitors.dismiss');
+        Route::post('/businesses/{business}/competitors/{competitor}/monitoring', [CompetitorController::class, 'monitoring'])->name('businesses.competitors.monitoring');
+        Route::put('/businesses/{business}/findings/{finding}', [FindingController::class, 'update'])->name('businesses.findings.update');
         Route::post('/businesses/{business}/scans', [ScanController::class, 'store'])->name('businesses.scans.store');
     });
 });

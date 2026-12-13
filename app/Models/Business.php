@@ -23,7 +23,7 @@ class Business extends Model
     protected $fillable = [
         'name', 'alternative_names', 'category', 'description', 'services', 'service_areas', 'social_links',
         'has_physical_location', 'country_code', 'website_url', 'phone', 'email', 'google_place_id', 'locale',
-        'status', 'onboarding_step',
+        'status', 'onboarding_step', 'domain_aliases', 'scan_frequency',
     ];
 
     protected function casts(): array
@@ -43,6 +43,9 @@ class Business extends Model
             'ownership_verified_at' => 'datetime',
             'latest_score' => 'integer',
             'last_scanned_at' => 'datetime',
+            'domain_aliases' => 'array',
+            'next_scan_at' => 'datetime',
+            'is_demo' => 'boolean',
         ];
     }
 
@@ -115,5 +118,30 @@ class Business extends Model
     public function fieldSource(string $field): string
     {
         return $this->field_sources[$field] ?? 'user';
+    }
+
+    /**
+     * Every domain that counts as "the business" in search results: the website plus aliases.
+     *
+     * @return list<string>
+     */
+    public function ownedDomains(): array
+    {
+        return array_values(array_unique(array_filter(array_merge(
+            [$this->domain()],
+            array_map(fn ($d) => Normalizer::domain((string) $d), $this->domain_aliases ?? []),
+        ))));
+    }
+
+    /** @return list<string> Official name plus alternative names. */
+    public function allNames(): array
+    {
+        return array_values(array_unique(array_filter(array_merge([$this->name], $this->alternative_names ?? []))));
+    }
+
+    /** @return HasOne<BusinessScore, $this> */
+    public function latestScore(): HasOne
+    {
+        return $this->hasOne(BusinessScore::class)->latestOfMany('computed_at');
     }
 }

@@ -14,4 +14,9 @@ return [
     'reputation_analysis' => 'ניתוח מוניטין',
     'ai_recommendations' => 'המלצות AI',
     'scheduled_audits' => 'בדיקות תקופתיות אוטומטיות',
+    'max_pages_per_audit' => 'עמודים בבדיקת אתר',
+    'max_results_per_query' => 'תוצאות חיפוש שנבדקות לכל ביטוי',
+    'monthly_pagespeed_requests' => 'בדיקות מהירות בחודש',
+    'scan_frequency_days' => 'ימים בין סריקות אוטומטיות',
+    'api_budget_micros_per_month' => 'תקציב נתונים חודשי (מיקרו-דולר)',
 ];

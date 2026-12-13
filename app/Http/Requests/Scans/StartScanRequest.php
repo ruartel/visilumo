@@ -20,12 +20,12 @@ class StartScanRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'type' => ['sometimes', Rule::enum(ScanType::class)->only([ScanType::FullAudit, ScanType::SearchVisibility, ScanType::WebsiteAudit])],
+            'type' => ['sometimes', Rule::enum(ScanType::class)->only(ScanType::userStartable())],
         ];
     }
 
     public function scanType(): ScanType
     {
-        return ScanType::from($this->validated('type', ScanType::FullAudit->value));
+        return ScanType::from($this->validated('type', ScanType::Manual->value));
     }
 }

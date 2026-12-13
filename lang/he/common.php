@@ -5,6 +5,7 @@ return [
     'cancel' => 'ביטול',
     'save' => 'שמירה',
     'remove' => 'הסרה',
+    'confirm' => 'בטוח?',
     'add' => 'הוספה',
     'not_available' => 'לא זמין',
     'view_all' => 'הצג הכל',
