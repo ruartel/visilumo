@@ -6,6 +6,18 @@ set -euo pipefail
 
 cd /var/www/html
 
+if [ ! -f artisan ]; then
+    cat >&2 <<'MSG'
+[visilumo] The project folder is not visible inside the container (/var/www/html has no "artisan").
+[visilumo] Start the stack with Docker Compose from the folder that contains compose.yaml:
+[visilumo]     cd path/to/visilumo && docker compose up -d --build
+[visilumo] Do not start the "visilumo-php" image on its own (for example with "docker run" or the
+[visilumo] Run button in Docker Desktop): it needs the project folder mounted by compose.yaml.
+[visilumo] Docker Desktop: also check Settings > Resources > File sharing includes the project folder.
+MSG
+    exit 1
+fi
+
 if [ "${VISILUMO_BOOTSTRAP:-0}" = "1" ]; then
     if [ ! -f .env ]; then
         echo "[visilumo] Creating .env for Docker from .env.example"
