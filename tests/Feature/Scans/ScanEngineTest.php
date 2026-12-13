@@ -410,4 +410,19 @@ class ScanEngineTest extends TestCase
         $this->artisan('scans:schedule')->assertSuccessful();
         $this->assertSame(1, Scan::withoutGlobalScopes()->where('business_id', $business->id)->count());
     }
+
+    public function test_admin_can_inspect_scans_with_sanitized_step_errors(): void
+    {
+        [$owner, $org] = $this->createTenant(Plan::PRO);
+        $business = $this->makeBusiness($org, $owner);
+        $this->brokenSearch(new RuntimeException('secret-token-in-message'));
+        $scan = $this->runScan($owner, $business);
+
+        $admin = User::factory()->create();
+        $admin->forceFill(['is_super_admin' => true])->save();
+        $this->actingAs($admin)->get('/admin/scans')->assertOk()->assertSee($business->name);
+        $this->actingAs($admin)->get('/admin/scans/'.$scan->id)->assertOk()
+            ->assertSee('collect_search_results')->assertSee('RuntimeException')->assertDontSee('secret-token-in-message');
+        $this->actingAs($owner)->get('/admin/scans/'.$scan->id)->assertForbidden();
+    }
 }

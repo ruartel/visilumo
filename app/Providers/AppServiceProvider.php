@@ -6,6 +6,7 @@ use App\Http\Middleware\ResolveCurrentOrganization;
 use App\Http\Middleware\SetLocale;
 use App\Models\User;
 use App\Modules\Integrations\Support\UsageContext;
+use App\Modules\Settings\SystemSettings;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -29,6 +30,11 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Model::shouldBeStrict(! $this->app->isProduction());
+
+        // Admin-edited scoring/retention/audit settings (whitelisted keys only).
+        if (! $this->app->runningUnitTests()) {
+            $this->app->make(SystemSettings::class)->applyConfigOverrides();
+        }
 
         // Re-apply locale and tenant resolution on Livewire update requests.
         Livewire::addPersistentMiddleware([SetLocale::class, ResolveCurrentOrganization::class]);

@@ -15,6 +15,7 @@ use App\Modules\Integrations\Exceptions\TransientProviderError;
 use App\Modules\Integrations\Support\UsageContext;
 use App\Modules\Scans\Jobs\ScanStepJob;
 use App\Modules\Scans\Steps\StepSkipped;
+use App\Modules\Settings\SystemSettings;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -38,6 +39,7 @@ class ScanStepExecutor
 
     public function execute(int $scanId, ScanStepKey $key, ?ScanStepJob $job = null): void
     {
+        app(SystemSettings::class)->applyConfigOverrides();
         $scan = Scan::withoutGlobalScopes()->with('organization')->find($scanId);
         if (! $scan || ! $scan->organization) {
             return;

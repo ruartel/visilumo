@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Enums\Feature;
+use App\Models\ApiUsageLog;
+use App\Models\Business;
+use App\Models\BusinessScore;
 use App\Models\Plan;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\PlanSeeder;
@@ -45,7 +48,10 @@ class SeederTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $this->assertDatabaseHas('users', ['email' => 'admin@visilumo.test', 'is_super_admin' => true]);
-        $this->assertDatabaseCount('businesses', 2);
+        $this->assertDatabaseCount('businesses', 4);
+        $this->assertSame(4, Business::withoutGlobalScopes()->where('is_demo', true)->count());
+        $this->assertSame(0, ApiUsageLog::where('cost_micros', '>', 0)->count(), 'Demo scans use fake drivers only.');
+        $this->assertTrue(BusinessScore::withoutGlobalScopes()->where('simulated', true)->exists());
     }
 
     public function test_pricing_page_shows_configured_plans(): void

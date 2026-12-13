@@ -75,7 +75,7 @@ class CompetitorDiscoveryService
                 'keyword_appearances' => $checked > 0 ? count($c['keywords']) : null,
                 'keywords_checked' => $checked,
             ]);
-            if ($relevance['score'] === null || $relevance['score'] < self::MIN_RELEVANCE) {
+            if ($relevance['score'] === null || $relevance['score'] < (int) config('visilumo.competitors.min_relevance', self::MIN_RELEVANCE)) {
                 continue;
             }
             $c['relevance'] = $relevance;

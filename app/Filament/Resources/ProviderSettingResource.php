@@ -6,11 +6,15 @@ use App\Enums\ApiProviderKey;
 use App\Filament\Concerns\SuperAdminAuthorization;
 use App\Filament\Resources\ProviderSettingResource\Pages;
 use App\Models\ProviderSetting;
+use App\Modules\Audit\AuditLogger;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\KeyValue;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -54,8 +58,27 @@ class ProviderSettingResource extends Resource
                 ->label('API key (write-only)')
                 ->password()
                 ->autocomplete('new-password')
-                ->helperText(fn (?ProviderSetting $record) => $record?->credentials ? 'A key is stored. Leave empty to keep it.' : 'No key stored.')
+                ->helperText(fn (?ProviderSetting $record) => ! empty($record?->credentials['api_key']) ? 'A key is stored. Leave empty to keep it.' : 'No key stored. (Google Places, PageSpeed)')
                 ->dehydrated(true),
+            TextInput::make('new_login')
+                ->label('Login (write-only)')
+                ->autocomplete('off')
+                ->helperText(fn (?ProviderSetting $record) => ! empty($record?->credentials['login']) ? 'A login is stored. Leave empty to keep it.' : 'DataForSEO API login.')
+                ->dehydrated(true),
+            TextInput::make('new_password')
+                ->label('Password (write-only)')
+                ->password()
+                ->autocomplete('new-password')
+                ->helperText(fn (?ProviderSetting $record) => ! empty($record?->credentials['password']) ? 'A password is stored. Leave empty to keep it.' : 'DataForSEO API password.')
+                ->dehydrated(true),
+            KeyValue::make('unit_costs')
+                ->label('Prices per operation (micro-USD, 1 USD = 1,000,000)')
+                ->keyLabel('Operation (e.g. search.query, business.get, business.find, performance.audit)')
+                ->valueLabel('Micro-USD per call')
+                ->helperText('Used to reserve budget before each call. Take them from your provider contract. Empty = config/.env value, or the conservative unknown-operation estimate.')
+                ->afterStateHydrated(fn (KeyValue $component, ?ProviderSetting $record) => $component->state($record?->options['unit_costs'] ?? []))
+                ->dehydrated(true)
+                ->columnSpanFull(),
         ]);
     }
 
@@ -69,10 +92,26 @@ class ProviderSettingResource extends Resource
         $data['daily_budget_micros'] = ($budget === null || $budget === '') ? null : (int) round(((float) $budget) * 1_000_000);
         unset($data['daily_budget_usd']);
 
-        if (! empty($data['new_api_key'])) {
-            $data['credentials'] = array_merge($record?->credentials ?? [], ['api_key' => $data['new_api_key']]);
+        $credentials = $record?->credentials ?? [];
+        foreach (['new_api_key' => 'api_key', 'new_login' => 'login', 'new_password' => 'password'] as $input => $key) {
+            if (! empty($data[$input])) {
+                $credentials[$key] = (string) $data[$input];
+            }
+            unset($data[$input]);
         }
-        unset($data['new_api_key']);
+        if ($credentials !== ($record?->credentials ?? [])) {
+            $data['credentials'] = $credentials;
+            app(AuditLogger::class)->log('admin.provider_credentials_changed', $record, ['provider' => $data['provider'] ?? $record?->provider]);
+        }
+
+        $costs = [];
+        foreach ((array) ($data['unit_costs'] ?? []) as $operation => $micros) {
+            if (preg_match('/^[a-z_]+\.[a-z_]+$/', (string) $operation) && is_numeric($micros) && $micros >= 0) {
+                $costs[$operation] = (int) $micros;
+            }
+        }
+        unset($data['unit_costs']);
+        $data['options'] = array_merge($record?->options ?? [], ['unit_costs' => $costs]);
 
         return $data;
     }
@@ -86,7 +125,18 @@ class ProviderSettingResource extends Resource
                 ->formatStateUsing(fn ($state) => $state === null ? 'global' : '$'.number_format($state / 1_000_000, 2)),
             IconColumn::make('has_credentials')->boolean()->state(fn (ProviderSetting $r) => ! empty($r->credentials))->label('Key stored'),
             TextColumn::make('updated_at')->dateTime(),
-        ])->recordActions([EditAction::make()]);
+        ])->recordActions([
+            Action::make('toggle')
+                ->label(fn (ProviderSetting $r) => $r->is_enabled ? 'Disable' : 'Enable')
+                ->color(fn (ProviderSetting $r) => $r->is_enabled ? 'danger' : 'success')
+                ->requiresConfirmation()
+                ->action(function (ProviderSetting $r) {
+                    $r->update(['is_enabled' => ! $r->is_enabled]);
+                    app(AuditLogger::class)->log('admin.provider_toggled', null, ['provider' => $r->provider, 'enabled' => $r->is_enabled]);
+                    Notification::make()->title($r->is_enabled ? 'Provider enabled.' : 'Provider disabled. Calls are blocked before sending.')->success()->send();
+                }),
+            EditAction::make(),
+        ]);
     }
 
     public static function getPages(): array

@@ -102,6 +102,11 @@ return [
         'discovery_searches_per_business_per_day' => (int) env('VISILUMO_DISCOVERY_DAILY_LIMIT', 10),
     ],
 
+    'competitors' => [
+        // Suggestions below this relevance (0-100, see docs/SCAN_ENGINE.md) are not shown.
+        'min_relevance' => 40,
+    ],
+
     'discovery' => [
         // How many names (official + alternatives) are searched per discovery run.
         'max_name_lookups' => 3,
