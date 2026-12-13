@@ -300,7 +300,6 @@ return new class extends Migration
             $table->string('request_type', 32)->nullable()->after('operation');
             $table->unsignedBigInteger('estimated_cost_micros')->nullable()->after('units');
             $table->unsignedSmallInteger('http_status')->nullable()->after('success');
-            $table->index(['scan_id']);
         });
 
         Schema::create('provider_requests', function (Blueprint $table) {
@@ -350,7 +349,6 @@ return new class extends Migration
         Schema::dropIfExists('api_budgets');
         Schema::dropIfExists('provider_requests');
         Schema::table('api_usage_logs', function (Blueprint $table) {
-            $table->dropIndex(['scan_id']);
             $table->dropConstrainedForeignId('user_id');
             $table->dropConstrainedForeignId('business_id');
             $table->dropColumn(['provider_request_id', 'request_type', 'estimated_cost_micros', 'http_status']);

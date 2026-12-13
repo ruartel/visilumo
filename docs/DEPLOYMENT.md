@@ -26,11 +26,23 @@ QUEUE_CONNECTION=database
 CACHE_STORE=database
 SESSION_DRIVER=database
 SESSION_SECURE_COOKIE=true
-VISILUMO_PROVIDER_DRIVER=fake           # switch per provider only after Phase 2 verification
+VISILUMO_PROVIDER_DRIVER=fake           # per provider: see API_PROVIDERS.md "Enabling a real provider"
+VISILUMO_PAID_APIS_ENABLED=false        # second switch; paid drivers are blocked while false
 VISILUMO_PAYMENT_DRIVER=fake
 VISILUMO_INVOICE_DRIVER=fake
 VISILUMO_DAILY_API_BUDGET_MICROS=5000000
+VISILUMO_MONTHLY_API_BUDGET_MICROS=100000000
+VISILUMO_SCAN_BUDGET_MICROS=500000
 ```
+Full list with comments: `.env.example`.
+
+## Queue and scheduler
+- Worker: `php artisan queue:work --tries=3 --max-time=3600` under Supervisor/systemd (one process is
+  enough at launch; scans use a chain plus a batch, which needs the `job_batches` table, already migrated).
+- Scheduler (cron every minute) runs: `scans:recover-stale` (10 min), `scans:schedule` (hourly),
+  `api:reconcile` (15 min), `discovery:prune-candidates` and `visilumo:prune` (daily).
+- After changing admin scan settings no restart is needed (steps re-read them); after a deploy run
+  `queue:restart`.
 
 ## Deploy script
 ```bash
@@ -54,6 +66,9 @@ php artisan tinker --execute '$u = App\Models\User::where("email","you@yourdomai
 
 ## Operations checklist
 - Backups tested by restore monthly.
-- `failed_jobs` monitored (admin resource in Phase 2).
+- Failed or partial scans: `/admin/scans` (filter "Failed or partial", navigation badge for the last 24 h).
+- Budgets: `/admin/api-budgets`; kill switch on that page and on `/admin/api-usage-logs`.
 - Log rotation (`LOG_STACK=daily`), error tracking (e.g. Sentry free tier).
-- Kill switch documented in the on-call notes: `/admin/api-usage-logs` → "Activate API kill switch".
+- Kill switch documented in the on-call notes: `/admin/api-budgets` → "Activate API kill switch".
+- Migrating an environment that ran the unreleased PR 3 migration: run `php artisan migrate:fresh --seed`
+  (local/staging only) — that migration was edited before release.
