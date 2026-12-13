@@ -8,7 +8,7 @@
         <div class="flex justify-between h-16">
             <div class="flex">
                 <div class="shrink-0 flex items-center">
-                    <a href="{{ route('dashboard') }}" class="flex items-center gap-2 text-indigo-700">
+                    <a href="{{ route('dashboard') }}" class="flex items-center gap-2 text-navy">
                         <x-application-logo class="block h-8 w-auto" />
                         <span class="font-bold text-lg">{{ config('app.name') }}</span>
                     </a>
@@ -45,7 +45,7 @@
                             @foreach ($organizations as $organization)
                                 <form method="POST" action="{{ route('organizations.switch', $organization) }}">
                                     @csrf
-                                    <button type="submit" class="block w-full px-4 py-2 text-start text-sm leading-5 {{ $organization->is($org) ? 'font-semibold text-indigo-700' : 'text-gray-700' }} hover:bg-gray-100">
+                                    <button type="submit" class="block w-full px-4 py-2 text-start text-sm leading-5 {{ $organization->is($org) ? 'font-semibold text-navy-700' : 'text-gray-700' }} hover:bg-gray-100">
                                         {{ $organization->name }}
                                     </button>
                                 </form>

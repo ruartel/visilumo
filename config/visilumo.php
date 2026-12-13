@@ -39,5 +39,41 @@ return [
 
     'rate_limits' => [
         'business_writes_per_minute' => 30,
+        // Each discovery search may call a paid listings API; capped per business per day.
+        'discovery_searches_per_business_per_day' => (int) env('VISILUMO_DISCOVERY_DAILY_LIMIT', 10),
+    ],
+
+    'discovery' => [
+        // How many names (official + alternatives) are searched per discovery run.
+        'max_name_lookups' => 3,
+        'candidates_per_lookup' => 5,
+        // Unselected candidates are deleted after this many days (provider caching terms).
+        'candidate_retention_days' => 7,
+        'max_keyword_suggestions' => 15,
+    ],
+
+    'scans' => [
+        'search_depth' => 20,
+        'website_strategy' => 'mobile',
+        'max_competitor_suggestions' => 5,
+        // Running scans not updated for this long are failed by scans:recover-stale.
+        'stale_after_minutes' => 60,
+        // Directories, social networks and marketplaces are not competitors.
+        'competitor_excluded_domains' => [
+            'google.com', 'facebook.com', 'instagram.com', 'youtube.com', 'tiktok.com', 'linkedin.com',
+            'wikipedia.org', 'waze.com', 'tripadvisor.com', 'yelp.com', 'x.com', 'twitter.com',
+            'b144.co.il', 'd.co.il', 'zap.co.il', 'easy.co.il', 'rest.co.il', 'midrag.co.il', 'yad2.co.il',
+        ],
+    ],
+
+    /*
+    | Estimated cost per provider operation in micro-USD, used only to RESERVE budget before a scan.
+    | Real costs are recorded per call by each driver. Per-provider values can be overridden at runtime
+    | in provider_settings.options.unit_costs. Fake drivers always cost 0. Unknown operations of a real
+    | driver use 'unknown_operation' so a missing price never makes a paid call look free.
+    */
+    'cost_estimates' => [
+        'unknown_operation' => 50_000,
+        'operations' => [],
     ],
 ];

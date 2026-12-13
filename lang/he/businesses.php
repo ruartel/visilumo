@@ -3,6 +3,11 @@
 return [
     'title' => 'עסקים',
     'add' => 'הוספת עסק',
+    'add_quick' => 'הוספה מהירה',
+    'continue_setup' => 'המשך הגדרה',
+    'onboarding_incomplete' => 'הגדרת העסק עדיין לא הושלמה.',
+    'last_scanned' => 'נסרק לאחרונה :date',
+    'no_scans_yet' => 'עדיין אין סריקות. הפעילו סריקה כדי למדוד את הנראות של העסק.',
     'edit' => 'עריכת עסק',
     'created' => 'העסק נוצר.',
     'deleted' => 'העסק נמחק.',
@@ -22,6 +27,7 @@ return [
         'competitor_name' => 'שם המתחרה',
     ],
     'status' => [
+        'onboarding' => 'בהגדרה',
         'active' => 'פעיל',
         'paused' => 'מושהה',
         'archived' => 'בארכיון',
@@ -32,7 +38,6 @@ return [
     'locations' => 'סניפים',
     'primary' => 'ראשי',
     'visibility' => 'נראות',
-    'visibility_coming' => 'סריקות נראות בחיפוש, ב-AI ובאתר יוצגו כאן (שלב 2).',
     'competitors' => 'מתחרים',
     'no_competitors' => 'עדיין אין מתחרים.',
     'add_competitor' => 'הוספת מתחרה',

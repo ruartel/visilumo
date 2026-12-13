@@ -37,7 +37,7 @@
     </div>
     <div>
         <x-input-label for="locale" :value="__('businesses.fields.locale')" />
-        <select id="locale" name="locale" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+        <select id="locale" name="locale" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-navy-500 focus:ring-navy-500">
             @foreach ($locales as $locale)
                 <option value="{{ $locale->value }}" @selected(old('locale', $b?->locale ?? app()->getLocale()) === $locale->value)>{{ $locale->nativeName() }}</option>
             @endforeach
@@ -47,7 +47,7 @@
     @if ($b)
         <div>
             <x-input-label for="status" :value="__('businesses.fields.status')" />
-            <select id="status" name="status" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+            <select id="status" name="status" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-navy-500 focus:ring-navy-500">
                 @foreach ($statuses as $status)
                     <option value="{{ $status->value }}" @selected(old('status', $b->status->value) === $status->value)>{{ $status->label() }}</option>
                 @endforeach
@@ -56,7 +56,7 @@
     @endif
     <div class="sm:col-span-2">
         <x-input-label for="description" :value="__('businesses.fields.description')" />
-        <textarea id="description" name="description" rows="3" maxlength="2000" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">{{ old('description', $b?->description) }}</textarea>
+        <textarea id="description" name="description" rows="3" maxlength="2000" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-navy-500 focus:ring-navy-500">{{ old('description', $b?->description) }}</textarea>
         <x-input-error class="mt-2" :messages="$errors->get('description')" />
     </div>
 </div>

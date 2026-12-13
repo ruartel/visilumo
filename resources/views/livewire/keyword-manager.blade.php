@@ -1,10 +1,10 @@
 <div>
     <ul class="flex flex-wrap gap-2 mb-4">
         @forelse ($keywords as $keyword)
-            <li wire:key="kw-{{ $keyword->id }}" class="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-3 py-1 text-sm text-indigo-800">
+            <li wire:key="kw-{{ $keyword->id }}" class="inline-flex items-center gap-1 rounded-full bg-navy-50 px-3 py-1 text-sm text-navy-800">
                 <span>{{ $keyword->keyword }}</span>
                 @if ($canEdit)
-                    <button type="button" wire:click="remove({{ $keyword->id }})" class="text-indigo-400 hover:text-red-600" aria-label="{{ __('common.remove') }}">&times;</button>
+                    <button type="button" wire:click="remove({{ $keyword->id }})" class="text-navy-400 hover:text-red-600" aria-label="{{ __('common.remove') }}">&times;</button>
                 @endif
             </li>
         @empty

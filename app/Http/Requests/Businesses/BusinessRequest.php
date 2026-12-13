@@ -41,7 +41,7 @@ class BusinessRequest extends FormRequest
             'phone' => ['nullable', 'string', 'max:32', 'regex:/^[0-9+\-\s()]{6,32}$/'],
             'email' => ['nullable', 'email', 'max:255'],
             'locale' => ['required', Rule::enum(AppLocale::class)],
-            'status' => ['sometimes', Rule::enum(BusinessStatus::class)],
+            'status' => ['sometimes', Rule::enum(BusinessStatus::class)->only(BusinessStatus::editable())],
             'city' => ['required', 'string', 'max:120'],
             'address_line' => ['nullable', 'string', 'max:255'],
         ];

@@ -29,4 +29,24 @@ class CompetitorController extends Controller
 
         return back()->with('status', __('businesses.competitor_removed'));
     }
+
+    public function accept(Business $business, Competitor $competitor, BusinessService $businesses): RedirectResponse
+    {
+        $this->authorize('update', $business);
+        abort_unless($competitor->business_id === $business->getKey(), 404);
+
+        $businesses->acceptCompetitor($competitor);
+
+        return back()->with('status', __('businesses.competitor_added'));
+    }
+
+    public function dismiss(Business $business, Competitor $competitor, BusinessService $businesses): RedirectResponse
+    {
+        $this->authorize('update', $business);
+        abort_unless($competitor->business_id === $business->getKey(), 404);
+
+        $businesses->dismissCompetitor($competitor);
+
+        return back()->with('status', __('scans.competitors.dismissed'));
+    }
 }

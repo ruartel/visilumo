@@ -2,12 +2,14 @@
 
 use App\Http\Controllers\Businesses\BusinessController;
 use App\Http\Controllers\Businesses\CompetitorController;
+use App\Http\Controllers\Businesses\OnboardingController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\Organizations\MemberController;
 use App\Http\Controllers\Organizations\OrganizationController;
 use App\Http\Controllers\PricingController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\Scans\ScanController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'welcome')->name('home');
@@ -39,6 +41,10 @@ Route::middleware(['auth', 'verified', 'tenant'])->group(function () {
 
     Route::get('/businesses', [BusinessController::class, 'index'])->name('businesses.index');
     Route::get('/businesses/create', [BusinessController::class, 'create'])->name('businesses.create');
+    Route::get('/businesses/onboarding', [OnboardingController::class, 'create'])->name('businesses.onboarding.create');
+    Route::get('/businesses/{business}/onboarding', [OnboardingController::class, 'edit'])->name('businesses.onboarding.edit');
+    Route::get('/businesses/{business}/scans', [ScanController::class, 'index'])->name('businesses.scans.index');
+    Route::get('/businesses/{business}/scans/{scan}', [ScanController::class, 'show'])->name('businesses.scans.show');
     Route::get('/businesses/{business}', [BusinessController::class, 'show'])->name('businesses.show');
     Route::get('/businesses/{business}/edit', [BusinessController::class, 'edit'])->name('businesses.edit');
 
@@ -48,6 +54,9 @@ Route::middleware(['auth', 'verified', 'tenant'])->group(function () {
         Route::delete('/businesses/{business}', [BusinessController::class, 'destroy'])->name('businesses.destroy');
         Route::post('/businesses/{business}/competitors', [CompetitorController::class, 'store'])->name('businesses.competitors.store');
         Route::delete('/businesses/{business}/competitors/{competitor}', [CompetitorController::class, 'destroy'])->name('businesses.competitors.destroy');
+        Route::post('/businesses/{business}/competitors/{competitor}/accept', [CompetitorController::class, 'accept'])->name('businesses.competitors.accept');
+        Route::post('/businesses/{business}/competitors/{competitor}/dismiss', [CompetitorController::class, 'dismiss'])->name('businesses.competitors.dismiss');
+        Route::post('/businesses/{business}/scans', [ScanController::class, 'store'])->name('businesses.scans.store');
     });
 });
 

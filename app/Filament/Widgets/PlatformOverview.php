@@ -2,10 +2,13 @@
 
 namespace App\Filament\Widgets;
 
+use App\Enums\ScanStatus;
 use App\Models\Business;
 use App\Models\Organization;
+use App\Models\Scan;
 use App\Models\User;
 use App\Modules\Integrations\Support\ApiCostGuard;
+use App\Modules\Scans\ScanBudget;
 use App\Modules\Settings\SystemSettings;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -24,6 +27,9 @@ class PlatformOverview extends StatsOverviewWidget
             Stat::make('Businesses', Business::query()->count()),
             Stat::make('API cost today', '$'.number_format($spent / 1_000_000, 2))
                 ->description($budget === null ? 'No global cap' : 'Budget $'.number_format($budget / 1_000_000, 2)),
+            Stat::make('Active scans', Scan::query()->whereIn('status', [ScanStatus::Pending->value, ScanStatus::Running->value])->count())
+                ->description('Reserved $'.number_format(app(ScanBudget::class)->reservedNow() / 1_000_000, 2)),
+            Stat::make('Failed scans today', Scan::query()->where('status', ScanStatus::Failed->value)->where('updated_at', '>=', now()->startOfDay())->count()),
             Stat::make('API kill switch', $settings->apiKillSwitchEnabled() ? 'ACTIVE' : 'off')
                 ->color($settings->apiKillSwitchEnabled() ? 'danger' : 'success'),
         ];

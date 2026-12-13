@@ -2,6 +2,7 @@
 
 namespace App\Modules\Businesses;
 
+use App\Enums\CompetitorStatus;
 use App\Enums\Feature;
 use App\Models\Business;
 use App\Models\BusinessKeyword;
@@ -135,7 +136,7 @@ class BusinessService
         $this->entitlements->ensureAllowsAnother(
             $organization,
             Feature::MaxCompetitorsPerBusiness,
-            $business->competitors()->count(),
+            $business->activeCompetitors()->count(),
         );
 
         $competitor = new Competitor(['name' => trim($name), 'website_url' => $websiteUrl, 'source' => 'manual']);
@@ -144,6 +145,39 @@ class BusinessService
         $competitor->save();
 
         $this->audit->log('business.competitor_added', $business, ['competitor' => $competitor->name]);
+
+        return $competitor;
+    }
+
+    /**
+     * Start tracking a competitor that a scan suggested. Same plan rules as adding one manually.
+     *
+     * @throws FeatureLimitExceeded
+     */
+    public function acceptCompetitor(Competitor $competitor): Competitor
+    {
+        $business = $competitor->business;
+        $organization = $business->organization;
+
+        if (! $this->entitlements->enabled($organization, Feature::CompetitorMonitoring)) {
+            throw new FeatureLimitExceeded(Feature::CompetitorMonitoring, 0);
+        }
+
+        return DB::transaction(function () use ($competitor, $business, $organization) {
+            Organization::query()->whereKey($organization->getKey())->lockForUpdate()->first();
+            $this->entitlements->ensureAllowsAnother($organization, Feature::MaxCompetitorsPerBusiness, $business->activeCompetitors()->count());
+
+            $competitor->forceFill(['status' => CompetitorStatus::Active, 'is_active' => true])->save();
+            $this->audit->log('business.competitor_accepted', $business, ['competitor' => $competitor->name]);
+
+            return $competitor;
+        });
+    }
+
+    public function dismissCompetitor(Competitor $competitor): Competitor
+    {
+        $competitor->forceFill(['status' => CompetitorStatus::Dismissed, 'is_active' => false])->save();
+        $this->audit->log('business.competitor_dismissed', $competitor->business, ['competitor' => $competitor->name]);
 
         return $competitor;
     }

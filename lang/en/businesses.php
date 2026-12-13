@@ -3,6 +3,11 @@
 return [
     'title' => 'Businesses',
     'add' => 'Add business',
+    'add_quick' => 'Quick add',
+    'continue_setup' => 'Continue setup',
+    'onboarding_incomplete' => 'Setup of this business is not finished yet.',
+    'last_scanned' => 'Last scanned :date',
+    'no_scans_yet' => 'No scans yet. Run a scan to measure this business\'s visibility.',
     'edit' => 'Edit business',
     'created' => 'Business created.',
     'deleted' => 'Business deleted.',
@@ -22,6 +27,7 @@ return [
         'competitor_name' => 'Competitor name',
     ],
     'status' => [
+        'onboarding' => 'Setup in progress',
         'active' => 'Active',
         'paused' => 'Paused',
         'archived' => 'Archived',
@@ -32,7 +38,6 @@ return [
     'locations' => 'Locations',
     'primary' => 'primary',
     'visibility' => 'Visibility',
-    'visibility_coming' => 'Search, AI and website visibility scans will appear here (Phase 2).',
     'competitors' => 'Competitors',
     'no_competitors' => 'No competitors yet.',
     'add_competitor' => 'Add competitor',

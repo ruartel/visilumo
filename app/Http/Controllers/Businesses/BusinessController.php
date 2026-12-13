@@ -46,9 +46,13 @@ class BusinessController extends Controller
     {
         $this->authorize('view', $business);
 
-        $business->load(['locations', 'competitors']);
+        $business->load(['locations', 'activeCompetitors']);
 
-        return view('businesses.show', ['business' => $business]);
+        return view('businesses.show', [
+            'business' => $business,
+            'latestScan' => $business->scans()->latest('id')->first(),
+            'previousScore' => $business->scores()->latest('id')->skip(1)->value('score'),
+        ]);
     }
 
     public function edit(Business $business): View
@@ -77,6 +81,6 @@ class BusinessController extends Controller
     /** @return array<string, mixed> */
     private function formOptions(): array
     {
-        return ['locales' => AppLocale::cases(), 'statuses' => BusinessStatus::cases()];
+        return ['locales' => AppLocale::cases(), 'statuses' => BusinessStatus::editable()];
     }
 }

@@ -6,9 +6,13 @@ use App\Models\ApiUsageLog;
 
 class ApiUsageRecorder
 {
-    /** @param array<string, mixed> $attributes */
+    public function __construct(private readonly UsageContext $context) {}
+
+    /** @param array<string, mixed> $attributes Explicit attributes win over the current UsageContext. */
     public function record(string $provider, string $operation, array $attributes = []): ApiUsageLog
     {
+        $attributes = array_filter($attributes, fn ($v) => $v !== null) + $this->context->attributes();
+
         return ApiUsageLog::create(array_merge([
             'provider' => $provider,
             'operation' => $operation,

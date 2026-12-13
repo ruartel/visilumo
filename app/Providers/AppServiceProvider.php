@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Http\Middleware\ResolveCurrentOrganization;
 use App\Http\Middleware\SetLocale;
 use App\Models\User;
+use App\Modules\Integrations\Support\UsageContext;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -21,6 +22,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // Scoped: reset at the start of every request and every queued job.
         $this->app->scoped(TenantContext::class);
+        $this->app->scoped(UsageContext::class);
         $this->app->register(IntegrationServiceProvider::class);
     }
 

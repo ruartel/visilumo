@@ -6,6 +6,7 @@ return [
     'save' => 'שמירה',
     'remove' => 'הסרה',
     'add' => 'הוספה',
+    'not_available' => 'לא זמין',
     'view_all' => 'הצג הכל',
     'admin_panel' => 'פאנל ניהול',
     'menu' => 'תפריט',

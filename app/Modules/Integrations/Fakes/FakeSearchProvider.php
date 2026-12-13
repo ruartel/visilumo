@@ -10,7 +10,11 @@ use App\Modules\Integrations\Data\SearchResultSet;
 use App\Modules\Integrations\Support\ApiUsageRecorder;
 use DateTimeImmutable;
 
-/** Returns deterministic results on reserved example.* domains (RFC 2606). Marked as Simulated. */
+/**
+ * Returns deterministic results on reserved example.* domains (RFC 2606). Marked as Simulated.
+ * When SearchQuery::$targetDomain is set, that domain is placed at a deterministic position for
+ * roughly three of four keywords (and absent otherwise), so local demos show realistic variety.
+ */
 class FakeSearchProvider implements SearchProviderInterface
 {
     public function __construct(private readonly ApiUsageRecorder $usage) {}
@@ -24,10 +28,15 @@ class FakeSearchProvider implements SearchProviderInterface
     {
         $seed = crc32($query->cacheKey());
         $items = [];
-        $count = min($query->limit, 10);
+        $count = min($query->limit, 20);
+
+        $targetPosition = null;
+        if ($query->targetDomain !== null && $seed % 4 !== 0) {
+            $targetPosition = 1 + intdiv($seed, 4) % 18;
+        }
 
         for ($i = 1; $i <= $count; $i++) {
-            $domain = sprintf('site%d.example.com', ($seed + $i) % 97);
+            $domain = $i === $targetPosition ? $query->targetDomain : sprintf('site%d.example.com', ($seed + $i) % 97);
             $items[] = new SearchResultItem(
                 position: $i,
                 title: "Simulated result {$i} for \"{$query->keyword}\"",

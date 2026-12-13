@@ -3,7 +3,10 @@
         <div class="flex flex-wrap items-center justify-between gap-4">
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">{{ __('businesses.title') }}</h2>
             @can('create', App\Models\Business::class)
-                <a href="{{ route('businesses.create') }}" class="inline-flex items-center rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500">{{ __('businesses.add') }}</a>
+                <div class="flex items-center gap-3">
+                    <a href="{{ route('businesses.create') }}" class="text-sm text-navy-600 hover:underline">{{ __('businesses.add_quick') }}</a>
+                    <a href="{{ route('businesses.onboarding.create') }}" class="inline-flex items-center rounded-md bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy-600">{{ __('businesses.add') }}</a>
+                </div>
             @endcan
         </div>
     </x-slot>
@@ -24,8 +27,11 @@
                     @forelse ($businesses as $business)
                         <tr class="hover:bg-gray-50">
                             <td class="px-6 py-4">
-                                <a href="{{ route('businesses.show', $business) }}" class="font-medium text-indigo-700 hover:underline">{{ $business->name }}</a>
+                                <a href="{{ route('businesses.show', $business) }}" class="font-medium text-navy-700 hover:underline">{{ $business->name }}</a>
                                 <div class="text-sm text-gray-500">{{ $business->category }}</div>
+                                @if ($business->isOnboarding())
+                                    <a href="{{ route('businesses.onboarding.edit', $business) }}" class="text-xs font-medium text-gold-700 hover:underline">{{ __('businesses.continue_setup') }}</a>
+                                @endif
                             </td>
                             <td class="hidden md:table-cell px-6 py-4 text-sm text-gray-700">{{ $business->primaryLocation?->city }}</td>
                             <td class="hidden md:table-cell px-6 py-4 text-sm text-gray-700">{{ $business->keywords_count }}</td>

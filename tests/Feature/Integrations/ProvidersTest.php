@@ -65,7 +65,7 @@ class ProvidersTest extends TestCase
         $this->assertSame(DataProvenance::Simulated, $ai->provenance);
         $this->assertStringContainsString('SIMULATED', $ai->text);
         $this->assertSame(DataProvenance::Simulated, $search->provenance);
-        $this->assertCount(10, $search->items);
+        $this->assertCount(20, $search->items, 'Fake returns up to the requested depth (default 20).');
         $this->assertSame(DataProvenance::Simulated, $places[0]->provenance);
         $this->assertSame(DataProvenance::Simulated, $reviews->provenance);
         foreach ($reviews->reviews as $review) {
