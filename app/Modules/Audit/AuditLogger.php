@@ -27,7 +27,7 @@ class AuditLogger
         $request = $this->request ?? request();
 
         return AuditLog::create([
-            'organization_id' => $organizationId ?? $subject?->getAttribute('organization_id') ?? $this->tenant->id(),
+            'organization_id' => $organizationId ?? $this->subjectOrganizationId($subject) ?? $this->tenant->id(),
             'user_id' => $userId ?? auth()->id(),
             'action' => $action,
             'subject_type' => $subject?->getMorphClass(),
@@ -36,5 +36,15 @@ class AuditLogger
             'ip_address' => $request?->ip(),
             'user_agent' => $request ? mb_substr((string) $request->userAgent(), 0, 512) : null,
         ]);
+    }
+
+    /** Subjects without an organization (global AI prompts, models) are logged without one. */
+    private function subjectOrganizationId(?Model $subject): ?int
+    {
+        if ($subject === null || ! array_key_exists('organization_id', $subject->getAttributes())) {
+            return null;
+        }
+
+        return $subject->getAttribute('organization_id');
     }
 }

@@ -9,6 +9,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call(PlanSeeder::class);
+        $this->call(AiSeeder::class);
 
         if (app()->environment(['local', 'testing', 'staging'])) {
             $this->call(DemoSeeder::class);

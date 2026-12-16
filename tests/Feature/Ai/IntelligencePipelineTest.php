@@ -35,7 +35,6 @@ class IntelligencePipelineTest extends TestCase
 
         $this->assertSame('full', $report->depth);
         $this->assertContains($report->status, ['completed', 'partial'], json_encode($report->components));
-        dump($report->status, $report->components);
         $this->assertNotEmpty($report->summary);
         $this->assertGreaterThan(0, Recommendation::withoutGlobalScopes()->where('business_id', $business->id)->count());
         $this->assertGreaterThan(0, Task::withoutGlobalScopes()->where('business_id', $business->id)->count());
