@@ -29,6 +29,28 @@ TXT;
         return self::SYSTEM_PREAMBLE."\n\n".$request->instructions."\n\nRespond in language: ".$request->locale.'.';
     }
 
+    /**
+     * Complete user turn: the trusted task instruction, then the delimited data blocks.
+     * GEO questions are returned verbatim (they are Visilumo/owner-authored questions, sanitized, no data).
+     */
+    public function userMessage(AiRequest $request): string
+    {
+        if ($request->isPlainQuestion()) {
+            return $this->sanitizeContent((string) $request->plainQuestion, 1000);
+        }
+
+        $data = $this->dataMessage($request);
+        $instruction = trim((string) $request->taskInstruction);
+
+        return trim($instruction === '' ? $data : $instruction."\n\n".$data);
+    }
+
+    /** The system prompt for a plain GEO question: no Visilumo analyst preamble, to avoid leading the answer. */
+    public function plainSystemPrompt(AiRequest $request): string
+    {
+        return trim($request->instructions);
+    }
+
     /** User-turn content containing only delimited, sanitized data blocks. */
     public function dataMessage(AiRequest $request): string
     {

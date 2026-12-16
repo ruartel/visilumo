@@ -144,4 +144,52 @@ class Business extends Model
     {
         return $this->hasOne(BusinessScore::class)->latestOfMany('computed_at');
     }
+
+    /** @return HasMany<BusinessGoal, $this> */
+    public function goals(): HasMany
+    {
+        return $this->hasMany(BusinessGoal::class);
+    }
+
+    /** @return HasOne<BusinessPreference, $this> */
+    public function preference(): HasOne
+    {
+        return $this->hasOne(BusinessPreference::class);
+    }
+
+    /** @return HasMany<IntelligenceReport, $this> */
+    public function intelligenceReports(): HasMany
+    {
+        return $this->hasMany(IntelligenceReport::class);
+    }
+
+    /** @return HasMany<Recommendation, $this> */
+    public function recommendations(): HasMany
+    {
+        return $this->hasMany(Recommendation::class);
+    }
+
+    /** @return HasMany<Task, $this> */
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(Task::class);
+    }
+
+    /** @return HasMany<GeoQuery, $this> */
+    public function geoQueries(): HasMany
+    {
+        return $this->hasMany(GeoQuery::class);
+    }
+
+    /** @return HasMany<GeoRun, $this> */
+    public function geoRuns(): HasMany
+    {
+        return $this->hasMany(GeoRun::class);
+    }
+
+    /** @return HasMany<GeoScore, $this> */
+    public function geoScores(): HasMany
+    {
+        return $this->hasMany(GeoScore::class);
+    }
 }

@@ -65,7 +65,7 @@ class ProviderHttpClient
 
         $this->throttle($call->provider);
 
-        $estimate = $this->pricing->unitCost($call->provider, $call->operation);
+        $estimate = $call->estimateMicros ?? $this->pricing->unitCost($call->provider, $call->operation);
         $reservation = $this->budgets->reserve($call->provider, $call->operation, $estimate, $call->hash(), $call->requestType);
 
         $started = hrtime(true);
@@ -76,7 +76,7 @@ class ProviderHttpClient
         try {
             for ($attempt = 0; ; $attempt++) {
                 try {
-                    $response = $send($this->client($call->provider));
+                    $response = $send($this->client($call->provider, $call->timeoutSeconds));
                     $errorCode = null;
                 } catch (ConnectionException) {
                     $response = null;
@@ -128,11 +128,11 @@ class ProviderHttpClient
         }
     }
 
-    private function client(string $provider): PendingRequest
+    private function client(string $provider, ?int $timeout = null): PendingRequest
     {
         return Http::acceptJson()
             ->connectTimeout((int) config('visilumo.http.connect_timeout', 5))
-            ->timeout((int) (config('visilumo.http.timeouts.'.$provider) ?? config('visilumo.http.timeouts.default', 20)))
+            ->timeout($timeout ?? (int) (config('visilumo.http.timeouts.'.$provider) ?? config('visilumo.http.timeouts.default', 20)))
             ->withUserAgent('Visilumo/1.0')
             ->withOptions(['allow_redirects' => false]);
     }
@@ -193,6 +193,11 @@ class ProviderHttpClient
             'http_status' => $httpStatus,
             'duration_ms' => $duration,
             'error' => $errorCode,
+            // Token usage of AI drivers: normalized responses carry it under "usage".
+            'input_tokens' => $normalized['usage']['input_tokens'] ?? null,
+            'output_tokens' => $normalized['usage']['output_tokens'] ?? null,
+            'cached_tokens' => $normalized['usage']['cached_tokens'] ?? null,
+            'web_search_calls' => $normalized['usage']['web_search_calls'] ?? null,
         ]);
     }
 }
