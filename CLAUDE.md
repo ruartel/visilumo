@@ -18,7 +18,7 @@ php artisan migrate --seed          # plans + demo data (demo only in local/test
 php artisan test                    # full suite (MySQL database `visilumo_test`, see phpunit.xml)
 ./vendor/bin/pint                   # code style (run before committing)
 php artisan queue:work --tries=3    # queue worker (database driver)
-php artisan schedule:work           # scheduler (local): scans:schedule, scans:recover-stale, api:reconcile, visilumo:prune
+php artisan schedule:work           # scheduler (local): scans:schedule, scans:recover-stale, api:reconcile, ai:recover-stale, visilumo:prune
 ```
 Demo logins (local only): `owner@visilumo.test`, `viewer@visilumo.test`, `admin@visilumo.test` (super admin) — password `password`.
 
@@ -57,6 +57,15 @@ Demo logins (local only): `owner@visilumo.test`, `viewer@visilumo.test`, `admin@
     hold a DB transaction across a provider call. Evidence goes through `EvidenceWriter` with a
     `DataAvailability`; scoring changes must bump `visilumo.scoring.version` (see docs/SCORING.md).
 
+12. **AI (Phase 3).** Every model call goes through `AiManager::run()` (kill switch, route, prompt version,
+    cost cap, reuse, budget reservation, validation, `ai_executions`). Never call an AI provider directly.
+    Output needs a schema in `AiSchemas`; factual items cite evidence ids from `BusinessContextBuilder`.
+    Customer/third-party text only in `untrusted`. Render model text with `<x-ai.text>` (SafeMarkdown) or
+    `{{ }}`. Quotas: consume before, release on failure. Never generate on page views. The model never sets
+    priority, scores or plan logic. AI visibility (GEO) is scored separately and never changes the Visilumo
+    score; GEO method changes bump `visilumo.ai.geo.method_version` (docs/GEO_SCORING.md). Prompts are
+    versioned data (admin publish/rollback); seeding never overwrites them. See docs/AI_*.md.
+
 ## Where things live
 - `app/Modules/Tenancy` — organizations, memberships, account deletion
 - `app/Modules/Businesses` — business/location/keyword/competitor rules
@@ -66,6 +75,9 @@ Demo logins (local only): `owner@visilumo.test`, `viewer@visilumo.test`, `admin@
 - `app/Modules/Scans` — scan service, orchestrator, jobs, steps, scheduler (docs/SCAN_ENGINE.md)
 - `app/Modules/WebsiteAudit`, `Search`, `Competitors`, `Evidence`, `Scoring`, `Retention`, `Discovery`
 - `app/Modules/Audit`, `app/Modules/Settings`
+- `app/Modules/Ai` — AI manager, router, registry, cost estimator, prompts, schemas, validator, safe rendering
+- `app/Modules/Intelligence` — business context, report orchestration, components, jobs, scan listener
+- `app/Modules/Recommendations`, `ActionPlans`, `Geo`, `Content`, `Advisor` — Phase 3 features
 - `app/Filament` — super admin panel (authorizes on `is_super_admin`, not on customer policies)
 - `app/Support/Tenancy/TenantContext.php` — current tenant (scoped singleton)
 

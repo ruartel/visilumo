@@ -12,6 +12,14 @@ Enforced daily by `visilumo:prune` (`app/Modules/Retention/RetentionService.php`
 | API usage logs | 400 days | deleted |
 | Scan evidence (`scan_results`) | 730 days | deleted; scores and findings are kept |
 | Discovery candidates (unselected) | 7 days | deleted by `discovery:prune-candidates` |
+| Raw AI-assistant answers (`geo_responses.response_text`) | 90 days (`visilumo.ai.geo.response_text_days`) | text nulled; mentions, citations and GEO scores are kept |
+| AI executions (`ai_executions`) | 180 days (`VISILUMO_AI_EXECUTIONS_DAYS`) | deleted; costs remain in `api_usage_logs` |
+| Advisor messages | 365 days (`VISILUMO_ADVISOR_MESSAGES_DAYS`) | deleted |
+| Generated content drafts | 730 days (`VISILUMO_GENERATED_CONTENT_DAYS`) | deleted |
+
+Phase 3 never stores prompts or full model requests. Executions keep hashes, token counts, cost, status
+and the validated (schema-checked) output, which is what allows identical requests to be reused.
+Review text pasted for a review response is scrubbed and used only for that call.
 
 `0` days for any value means "keep" (a misconfiguration can never delete everything), except
 Places content: `0` makes it expire at collection time, so it is used for that scan's score and

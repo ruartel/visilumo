@@ -66,6 +66,10 @@ Google search result pages are never fetched or scraped; search data comes only 
   `<untrusted_data>` blocks, stripping markup, control characters and delimiter spoofing.
 - System preamble requires labelling VERIFIED / ESTIMATE / MISSING / RECOMMENDATION and forbids invented facts.
 - Model output is untrusted: escaped on render, never executed, never used to trigger privileged actions without validation.
+- Phase 3: schema validation and evidence-id filtering of every structured answer (`AiResponseValidator`),
+  `SafeMarkdown`/`SafeLink` for rendering, allow-listed prompt variables, fake-only prompt test runs,
+  read-only advisor, drafts-only content studio, `ai-actions` rate limiter, AI budgets and kill switch.
+  Details: [AI_SECURITY.md](AI_SECURITY.md).
 
 ## Payments
 Hosted payment pages only; no card numbers or CVV ever touch Visilumo. Webhooks are verified

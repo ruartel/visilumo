@@ -33,14 +33,31 @@ VISILUMO_INVOICE_DRIVER=fake
 VISILUMO_DAILY_API_BUDGET_MICROS=5000000
 VISILUMO_MONTHLY_API_BUDGET_MICROS=100000000
 VISILUMO_SCAN_BUDGET_MICROS=500000
+VISILUMO_AI_PROVIDER=fake               # Phase 3: routes are configured in Admin → AI; keep fake until reviewed
+VISILUMO_AI_KILL_SWITCH=false
+VISILUMO_AI_AUTO_AFTER_SCAN=false       # automatic report after each scan costs quota and AI budget
+VISILUMO_AI_DAILY_BUDGET_MICROS=2000000
+VISILUMO_AI_MONTHLY_BUDGET_MICROS=30000000
+# OPENAI_API_KEY= / ANTHROPIC_API_KEY= / GEMINI_API_KEY=   only when enabling a paid AI provider
 ```
 Full list with comments: `.env.example`.
+
+### Phase 3 (AI) rollout
+1. Deploy with every AI route on `fake` (the default). `php artisan db:seed --class=AiSeeder --force`
+   seeds prompts, disabled paid models and fake routes (idempotent, never overwrites admin edits).
+   `DatabaseSeeder` already calls it.
+2. Check Admin → AI → AI settings (kill switch off, budgets) and run one report on a demo business.
+3. To go live with a provider follow AI_PROVIDERS.md "Enabling a paid provider" — one task first, watch
+   Admin → AI → AI executions and the cost widget for a day, then widen.
+4. Emergency: Admin → AI → AI settings → AI kill switch (applies to the next AI call), or
+   `VISILUMO_AI_KILL_SWITCH=true` + `php artisan optimize`.
 
 ## Queue and scheduler
 - Worker: `php artisan queue:work --tries=3 --max-time=3600` under Supervisor/systemd (one process is
   enough at launch; scans use a chain plus a batch, which needs the `job_batches` table, already migrated).
 - Scheduler (cron every minute) runs: `scans:recover-stale` (10 min), `scans:schedule` (hourly),
-  `api:reconcile` (15 min), `discovery:prune-candidates` and `visilumo:prune` (daily).
+  `api:reconcile` (15 min), `ai:recover-stale` (15 min), `discovery:prune-candidates` and `visilumo:prune` (daily).
+- AI reports use a job chain and GEO runs a batch on the same database queue; one worker is enough at launch.
 - After changing admin scan settings no restart is needed (steps re-read them); after a deploy run
   `queue:restart`.
 
@@ -53,6 +70,7 @@ composer check-platform-reqs --no-dev
 npm ci && npm run build
 php artisan migrate --force
 php artisan db:seed --class=PlanSeeder --force   # idempotent; never DemoSeeder in production
+php artisan db:seed --class=AiSeeder --force     # idempotent; prompts, disabled paid models, fake routes
 php artisan optimize
 php artisan filament:optimize
 php artisan queue:restart
