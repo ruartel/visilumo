@@ -278,19 +278,20 @@ class RecommendationService
             if ($key === '' || ! preg_match('/^[a-z0-9][a-z0-9_.\-]{0,119}$/', $key)) {
                 continue;
             }
-            RecommendationEvidence::withoutGlobalScopes()->updateOrCreate(
-                ['recommendation_id' => $rec->getKey(), 'evidence_key' => $key],
-                [
-                    'organization_id' => $rec->organization_id,
-                    'source' => (string) ($item['source'] ?? 'context'),
-                    'label' => mb_substr((string) ($item['label'] ?? $key), 0, 255),
-                    'value' => $item['value'] ?? null,
-                    'availability' => $item['availability'] ?? null,
-                    'scan_result_id' => $item['scan_result_id'] ?? null,
-                    'scan_finding_id' => $item['scan_finding_id'] ?? null,
-                    'collected_at' => $item['collected_at'] ?? null,
-                ],
-            );
+            $row = RecommendationEvidence::withoutGlobalScopes()->where('organization_id', $rec->organization_id)
+                ->where('recommendation_id', $rec->getKey())->where('evidence_key', $key)->first() ?? new RecommendationEvidence;
+            $row->forceFill([
+                'organization_id' => $rec->organization_id,
+                'recommendation_id' => $rec->getKey(),
+                'evidence_key' => $key,
+                'source' => mb_substr((string) ($item['source'] ?? 'context'), 0, 32),
+                'label' => mb_substr((string) ($item['label'] ?? $key), 0, 255),
+                'value' => $item['value'] ?? null,
+                'availability' => $item['availability'] ?? null,
+                'scan_result_id' => $item['scan_result_id'] ?? null,
+                'scan_finding_id' => $item['scan_finding_id'] ?? null,
+                'collected_at' => isset($item['collected_at']) ? \Illuminate\Support\Carbon::parse($item['collected_at']) : null,
+            ])->save();
         }
     }
 
