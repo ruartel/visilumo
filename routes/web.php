@@ -1,5 +1,12 @@
 <?php
 
+use App\Http\Controllers\Ai\ActionPlanController;
+use App\Http\Controllers\Ai\AdvisorController;
+use App\Http\Controllers\Ai\ContentStudioController;
+use App\Http\Controllers\Ai\GeoController;
+use App\Http\Controllers\Ai\GoalController;
+use App\Http\Controllers\Ai\IntelligenceController;
+use App\Http\Controllers\Ai\RecommendationController;
 use App\Http\Controllers\Businesses\BusinessController;
 use App\Http\Controllers\Businesses\BusinessInsightsController;
 use App\Http\Controllers\Businesses\CompetitorController;
@@ -52,6 +59,14 @@ Route::middleware(['auth', 'verified', 'tenant'])->group(function () {
     Route::get('/businesses/{business}/website', [BusinessInsightsController::class, 'website'])->name('businesses.website');
     Route::get('/businesses/{business}/competitors', [BusinessInsightsController::class, 'competitors'])->name('businesses.competitors.index');
     Route::get('/businesses/{business}/edit', [BusinessController::class, 'edit'])->name('businesses.edit');
+    Route::get('/businesses/{business}/ai', [IntelligenceController::class, 'show'])->name('businesses.ai.show');
+    Route::get('/businesses/{business}/geo', [GeoController::class, 'index'])->name('businesses.geo.index');
+    Route::get('/businesses/{business}/geo/runs/{run}', [GeoController::class, 'showRun'])->name('businesses.geo.runs.show');
+    Route::get('/businesses/{business}/recommendations', [RecommendationController::class, 'index'])->name('businesses.recommendations.index');
+    Route::get('/businesses/{business}/plan', [ActionPlanController::class, 'index'])->name('businesses.plan.index');
+    Route::get('/businesses/{business}/content', [ContentStudioController::class, 'index'])->name('businesses.content.index');
+    Route::get('/businesses/{business}/advisor', [AdvisorController::class, 'index'])->name('businesses.advisor.index');
+    Route::get('/businesses/{business}/goals', [GoalController::class, 'edit'])->name('businesses.goals.edit');
 
     Route::middleware('throttle:business-writes')->group(function () {
         Route::post('/businesses', [BusinessController::class, 'store'])->name('businesses.store');
@@ -64,6 +79,28 @@ Route::middleware(['auth', 'verified', 'tenant'])->group(function () {
         Route::post('/businesses/{business}/competitors/{competitor}/monitoring', [CompetitorController::class, 'monitoring'])->name('businesses.competitors.monitoring');
         Route::put('/businesses/{business}/findings/{finding}', [FindingController::class, 'update'])->name('businesses.findings.update');
         Route::post('/businesses/{business}/scans', [ScanController::class, 'store'])->name('businesses.scans.store');
+
+        // Phase 3: goals, GEO questions, recommendations and tasks (no AI cost).
+        Route::put('/businesses/{business}/goals', [GoalController::class, 'update'])->name('businesses.goals.update');
+        Route::post('/businesses/{business}/geo/suggest', [GeoController::class, 'suggest'])->name('businesses.geo.suggest');
+        Route::post('/businesses/{business}/geo/queries', [GeoController::class, 'storeQuery'])->name('businesses.geo.queries.store');
+        Route::put('/businesses/{business}/geo/queries/{query}', [GeoController::class, 'updateQuery'])->name('businesses.geo.queries.update');
+        Route::post('/businesses/{business}/geo/queries/{query}/toggle', [GeoController::class, 'toggleQuery'])->name('businesses.geo.queries.toggle');
+        Route::delete('/businesses/{business}/geo/queries/{query}', [GeoController::class, 'destroyQuery'])->name('businesses.geo.queries.destroy');
+        Route::put('/businesses/{business}/recommendations/{recommendation}', [RecommendationController::class, 'update'])->name('businesses.recommendations.update');
+        Route::post('/businesses/{business}/plan', [ActionPlanController::class, 'store'])->name('businesses.plan.store');
+        Route::put('/businesses/{business}/tasks/{task}', [ActionPlanController::class, 'updateTask'])->name('businesses.tasks.update');
+        Route::put('/businesses/{business}/content/{content}', [ContentStudioController::class, 'update'])->name('businesses.content.update');
+        Route::delete('/businesses/{business}/content/{content}', [ContentStudioController::class, 'destroy'])->name('businesses.content.destroy');
+    });
+
+    // Phase 3: actions that call AI providers (cost money when paid providers are enabled).
+    Route::middleware('throttle:ai-actions')->group(function () {
+        Route::post('/businesses/{business}/ai', [IntelligenceController::class, 'store'])->name('businesses.ai.store');
+        Route::post('/businesses/{business}/geo/runs', [GeoController::class, 'storeRun'])->name('businesses.geo.runs.store');
+        Route::post('/businesses/{business}/geo/runs/{run}/cancel', [GeoController::class, 'cancelRun'])->name('businesses.geo.runs.cancel');
+        Route::post('/businesses/{business}/content', [ContentStudioController::class, 'store'])->name('businesses.content.store');
+        Route::post('/businesses/{business}/advisor', [AdvisorController::class, 'store'])->name('businesses.advisor.store');
     });
 });
 

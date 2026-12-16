@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Modules\Ai\AiCostEstimator;
+use App\Modules\Ai\AiModelRouter;
 use App\Modules\Billing\Contracts\InvoiceProviderInterface;
 use App\Modules\Billing\Contracts\PaymentProviderInterface;
 use App\Modules\Billing\Fakes\FakeInvoiceProvider;
@@ -64,6 +66,11 @@ class IntegrationServiceProvider extends ServiceProvider
                 return $app->make($implementations[$driver]);
             });
         }
+
+        // Phase 3 AI: the fake is a singleton so tests can script it; routers and price caches live per request/job.
+        $this->app->singleton(FakeAiProvider::class);
+        $this->app->scoped(AiModelRouter::class);
+        $this->app->scoped(AiCostEstimator::class);
 
         // Discovery composes whichever business-data provider is bound.
         $this->app->singleton(CompetitorDiscoveryProviderInterface::class, ListingsCompetitorDiscovery::class);

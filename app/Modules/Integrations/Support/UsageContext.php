@@ -34,6 +34,47 @@ class UsageContext
         }
     }
 
+    /** @var array{task_type?: string, model?: string, ai_execution_id?: int} AI attribution, usage logs only. */
+    private array $ai = [];
+
+    /**
+     * Adds AI attribution (task, model, execution) to usage logs written while $callback runs.
+     * Also marks the work as AI so ApiBudgetService applies the AI budgets.
+     *
+     * @template T
+     *
+     * @param  array{task_type?: string, model?: string, ai_execution_id?: int}  $attributes
+     * @param  callable(): T  $callback
+     * @return T
+     */
+    public function runForAi(array $attributes, callable $callback): mixed
+    {
+        $previous = $this->ai;
+        $this->ai = array_filter($attributes, fn ($v) => $v !== null);
+
+        try {
+            return $callback();
+        } finally {
+            $this->ai = $previous;
+        }
+    }
+
+    /** @return array{task_type?: string, model?: string, ai_execution_id?: int} */
+    public function aiAttributes(): array
+    {
+        return $this->ai;
+    }
+
+    public function isAi(): bool
+    {
+        return $this->ai !== [];
+    }
+
+    public function businessId(): ?int
+    {
+        return $this->attributes['business_id'] ?? null;
+    }
+
     /** @return array{organization_id?: int, scan_id?: int, business_id?: int, user_id?: int} */
     public function attributes(): array
     {

@@ -6,13 +6,19 @@ use App\Enums\KeywordIntent;
 use App\Enums\OrganizationRole;
 use App\Enums\ScanTrigger;
 use App\Enums\ScanType;
+use App\Http\Controllers\Businesses\BusinessInsightsController;
+use App\Models\Business;
 use App\Models\Plan;
 use App\Models\User;
 use App\Modules\Billing\EntitlementService;
+use App\Modules\Businesses\BusinessGoalService;
 use App\Modules\Businesses\BusinessService;
 use App\Modules\Businesses\Data\BusinessData;
 use App\Modules\Businesses\Data\KeywordData;
 use App\Modules\Businesses\Data\LocationData;
+use App\Modules\Geo\GeoQueryService;
+use App\Modules\Geo\GeoRunService;
+use App\Modules\Intelligence\IntelligenceService;
 use App\Modules\Scans\ScanService;
 use App\Modules\Tenancy\OrganizationService;
 use App\Support\Tenancy\TenantContext;
@@ -114,9 +120,34 @@ class DemoSeeder extends Seeder
                     } catch (\Throwable) {
                         // Demo data stays usable without a scan.
                     }
+                    $this->seedAiDemo($business, $owner, $demo['locale']);
                 }
             }
         });
+    }
+
+    /**
+     * Phase 3 demo: goals, GEO questions and (when the scan already finished, e.g. sync queue) a simulated
+     * AI report and GEO run. Only with the fake AI provider, so it never costs money.
+     */
+    private function seedAiDemo(Business $business, User $owner, string $locale): void
+    {
+        if (config('visilumo.ai.default_provider', 'fake') !== 'fake') {
+            return;
+        }
+        try {
+            app(BusinessGoalService::class)->save($business, $owner, [
+                'goals' => ['phone_inquiries' => 1, 'local_visibility' => 1, 'ai_visibility' => 2, 'reputation' => 2],
+                'budget_range' => 'under_500', 'weekly_time' => '1_3h', 'tech_level' => 'basic', 'channels' => ['website', 'google_business_profile', 'whatsapp'],
+            ]);
+            app(GeoQueryService::class)->addSuggestions($business, $owner, $locale);
+            if (BusinessInsightsController::latestScan($business)) {
+                app(IntelligenceService::class)->request($business, $owner, $locale);
+                app(GeoRunService::class)->start($business, $owner);
+            }
+        } catch (\Throwable) {
+            // Demo AI data is optional (queue not processed yet, plan limits).
+        }
     }
 
     private function onlyFakeDrivers(): bool

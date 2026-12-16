@@ -7,6 +7,7 @@ use App\Models\ApiBudget;
 use App\Models\Organization;
 use App\Models\ProviderRequest;
 use App\Models\ProviderSetting;
+use App\Modules\Ai\AiSettings;
 use App\Modules\Billing\EntitlementService;
 use App\Modules\Integrations\Exceptions\ApiCallBlocked;
 use App\Modules\Integrations\Exceptions\TransientProviderError;
@@ -222,11 +223,47 @@ class ApiBudgetService
             }
         }
 
+        if ($this->context->isAi()) {
+            $budgets = array_merge($budgets, $this->aiBudgets($organizationId ? ($organization ?? Organization::query()->find($organizationId)) : null, $day, $month));
+        }
+
         if ($scanId = $this->context->scanId()) {
             $budgets[] = [
                 'scope' => 'scan', 'scope_id' => $scanId, 'period' => 'scan', 'period_key' => 'scan',
                 'limit' => (int) config('visilumo.cost_control.scan_budget_micros', 500_000),
             ];
+        }
+
+        return $budgets;
+    }
+
+    /**
+     * Extra budgets for AI calls (Phase 3): global AI daily and monthly, organization AI monthly (plan),
+     * business AI monthly and per task type daily. All runtime-editable (AiSettings); NULL = no cap.
+     *
+     * @return list<array{scope: string, scope_id: int, period: string, period_key: string, limit: int|null}>
+     */
+    private function aiBudgets(?Organization $organization, string $day, string $month): array
+    {
+        $ai = app(AiSettings::class);
+        $budgets = [
+            ['scope' => 'ai:global', 'scope_id' => 0, 'period' => 'daily', 'period_key' => $day, 'limit' => $ai->dailyBudgetMicros()],
+            ['scope' => 'ai:global', 'scope_id' => 0, 'period' => 'monthly', 'period_key' => $month, 'limit' => $ai->monthlyBudgetMicros()],
+        ];
+
+        if ($organization) {
+            $budgets[] = [
+                'scope' => 'ai:organization', 'scope_id' => (int) $organization->getKey(), 'period' => 'monthly', 'period_key' => $month,
+                'limit' => $this->entitlements->limit($organization, Feature::AiBudgetMicrosPerMonth),
+            ];
+        }
+
+        if ($businessId = $this->context->businessId()) {
+            $budgets[] = ['scope' => 'ai:business', 'scope_id' => $businessId, 'period' => 'monthly', 'period_key' => $month, 'limit' => $ai->businessMonthlyBudgetMicros()];
+        }
+
+        if ($task = $this->context->aiAttributes()['task_type'] ?? null) {
+            $budgets[] = ['scope' => 'ai:task:'.$task, 'scope_id' => 0, 'period' => 'daily', 'period_key' => $day, 'limit' => $ai->taskDailyBudgetMicros($task)];
         }
 
         return $budgets;

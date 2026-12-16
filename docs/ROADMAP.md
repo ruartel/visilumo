@@ -15,16 +15,22 @@ audit with SSRF-safe crawler, scan orchestrator (chained jobs + parallel batch, 
 keyword / competitor modules, evidence with availability states, rule-based findings, Visilumo Score v2,
 customer dashboards, admin operations (scans, providers, prices, budgets, settings), retention, tests.
 
-## Phase 3 — First paid value
-1. Go-live of real providers: keys, one live verification scan each, price review, budget alerts by e-mail.
-2. Free report funnel (`free` scan type) and PDF report (Hebrew RTL renderer) + one-time REPORT purchase.
-3. AI recommendations and AI-assistant visibility, with provenance labels; versioned `ai_prompts` in admin.
-4. Billing: payments, webhooks, idempotent events, self-service plan changes, coupons, refunds; iCount documents.
-5. E-mail notifications (scan finished, score change, weekly digest).
-6. Team invitations; transfer ownership; super-admin MFA.
-7. DataForSEO Standard queue (cheaper, async) for scheduled scans; local-pack via Maps SERP if needed.
-8. Review trends (only within provider terms), competitor change alerts.
+## Phase 3 — AI intelligence engine, GEO monitoring, growth advisor ✅ (see PHASE_3.md)
+Multi-provider AI layer (OpenAI, Anthropic, Gemini contract-tested; fake default), versioned prompts with
+admin publish/rollback, evidence-based business intelligence report, competitor/reputation/opportunity
+analysis, prioritized recommendations, action plan with scan verification, GEO monitoring with its own AI
+visibility score, content studio (drafts), read-only advisor, AI budgets and kill switch, admin AI pages.
 
-## Phase 4 — Retention & scale
+## Phase 4 — Go-live and first paid value
+1. Supervised live verification of each AI provider (one call each, price re-check) and of Phase 2 providers.
+2. Billing: payments, webhooks, idempotent events, self-service plan changes, AI add-on packs; iCount documents.
+3. Free report funnel and PDF report (Hebrew RTL) including AI summary and AI visibility.
+4. E-mail notifications (report ready, GEO change, weekly digest of tasks).
+5. Scheduled GEO runs (weekly) with trend charts per comparability series; budget alerts by e-mail.
+6. Perplexity driver once pricing can be verified; Google AI Overviews only via an official/licensed source.
+7. Team invitations; transfer ownership; super-admin MFA.
+8. Review trends and competitor change alerts (within provider terms).
+
+## Phase 5 — Retention & scale
 Tasks & progress tracking, agency multi-client views, data export, public marketing site,
 Redis queue/cache when load requires, international locales.

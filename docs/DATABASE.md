@@ -66,3 +66,32 @@ Planned later: `payments`, `payment_events`, `invoices`, `coupons`, `reports`, `
 - Delete business → hard delete; locations, keywords, competitors, scans cascade.
 - Delete organization → hard delete; all tenant rows cascade; audit rows keep `organization_id = NULL`.
 - Delete user → sole-owned organizations are deleted; memberships elsewhere removed.
+
+## Phase 3 tables
+Migration `2026_12_16_000001_phase3_ai_engine` (reversible). Tenant-owned unless noted; every tenant table
+has `organization_id` and its model uses `BelongsToOrganization`.
+
+| Table | Purpose | Notes |
+|---|---|---|
+| ai_models | Provider models and prices (not tenant-scoped) | micro-USD per 1M tokens (input, cached input, output), per web search; `is_enabled`, `prices_checked_at` |
+| ai_task_routes | Provider/model per task (not tenant-scoped) | fallback, token limits, temperature, timeout, retries, `max_cost_micros`, `web_search`, `is_enabled` |
+| ai_prompts / ai_prompt_versions | Versioned prompts (not tenant-scoped) | draft / published / archived; `published_version_id` |
+| ai_executions | One row per AI call | task, provider, model, prompt version, `context_hash`, `dedup_key`, tokens, cost, latency, status, error code, validation errors, validated output (for reuse), `reused_execution_id`; 180-day retention |
+| business_goals | Owner goals | unique (business, goal), priority 1–3 |
+| business_preferences | Budget, time, tech level, channels, audience | one per business |
+| business_intelligence_reports | Report per request | status, depth, locale, version, fingerprint, components state, frozen context, summary, sections, coverage, cost, `quota_consumed` |
+| intelligence_findings | Report findings | section, kind (verified/estimated/missing/recommendation), evidence ids, confidence |
+| competitor_analyses, reputation_analyses | Component outputs | evidence, provenance; reputation sample metadata (`is_complete_history = false`) |
+| business_opportunities | Opportunities | type, impact/effort/confidence, evidence |
+| recommendations | Rule + AI recommendations | unique (business, fingerprint); status lifecycle, priority + score, steps, cost range, verification |
+| recommendation_evidence | Evidence links | evidence id, label, value, provenance |
+| action_plans / tasks | Plan and tasks | task fingerprint = recommendation fingerprint; status, phase, due date (`due_date_user_set`), completion source, `verified_at` |
+| task_verifications | Scan-based checks | verified / not_verified / inconclusive |
+| geo_queries | Owner-approved questions | type, locale, `is_branded`, `is_active`, version |
+| geo_runs | GEO run | providers, samples, planned/completed/failed, comparability key, estimate/cost, `quota_consumed`, unique `active_lock` |
+| geo_responses | One answer | question snapshot, provider, model, sample, status, `response_text` (expires), citations, tokens, cost |
+| geo_mentions | Detected mentions | entity (business/competitor/other), method, confidence, type, excerpt, citation URL, order |
+| geo_scores | Score per run | version, status, `ai_visibility_score` (nullable), rates, observations, coverage, by provider/query, competitors |
+| generated_contents | Content drafts | type, locale, status generated/draft, content, notes, execution |
+| advisor_conversations / advisor_messages | Advisor | private per user; summary; message evidence ids, `insufficient_data` |
+| api_usage_logs (+ columns) | AI usage | `model`, `task_type`, `ai_execution_id`, `cached_tokens`, `web_search_calls` |

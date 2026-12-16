@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Modules\Audit\AuditLogger;
 use App\Modules\Billing\EntitlementService;
 use App\Modules\Billing\Exceptions\FeatureLimitExceeded;
+use App\Modules\Scans\Events\ScanFinished;
 use App\Modules\Scans\Exceptions\ScanAlreadyRunning;
 use App\Modules\Scans\Exceptions\ScanBudgetUnavailable;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -161,6 +162,10 @@ class ScanService
         }
 
         $this->audit->log('scan.finished', $scan, ['status' => $status->value, 'cost_micros' => $scan->cost_micros], organizationId: $scan->organization_id);
+
+        if ($status->hasResults()) {
+            ScanFinished::dispatch($scan);
+        }
 
         return $scan;
     }

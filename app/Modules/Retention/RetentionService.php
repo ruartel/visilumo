@@ -3,8 +3,12 @@
 namespace App\Modules\Retention;
 
 use App\Enums\DataAvailability;
+use App\Models\AdvisorMessage;
+use App\Models\AiExecution;
 use App\Models\ApiUsageLog;
 use App\Models\CompetitorSnapshot;
+use App\Models\GeneratedContent;
+use App\Models\GeoResponse;
 use App\Models\ProviderRequest;
 use App\Models\ScanResult;
 use App\Models\SearchResult;
@@ -43,6 +47,13 @@ class RetentionService
             ),
             'api_usage_logs' => $this->deleteOlderThan(ApiUsageLog::query(), $days('api_usage_logs_days')),
             'scan_results' => $this->deleteOlderThan(ScanResult::withoutGlobalScopes(), $days('scan_evidence_days')),
+
+            // Phase 3: raw AI answers are kept only for a limited time; mentions, citations and scores stay.
+            'geo_response_texts' => GeoResponse::withoutGlobalScopes()->whereNotNull('text_expires_at')->where('text_expires_at', '<=', now())
+                ->whereNotNull('response_text')->update(['response_text' => null]),
+            'ai_executions' => $this->deleteOlderThan(AiExecution::query(), $days('ai_executions_days')),
+            'advisor_messages' => $this->deleteOlderThan(AdvisorMessage::withoutGlobalScopes(), $days('advisor_messages_days')),
+            'generated_contents' => $this->deleteOlderThan(GeneratedContent::withoutGlobalScopes(), $days('generated_contents_days')),
         ];
     }
 

@@ -6,6 +6,8 @@ use App\Http\Middleware\ResolveCurrentOrganization;
 use App\Http\Middleware\SetLocale;
 use App\Models\User;
 use App\Modules\Integrations\Support\UsageContext;
+use App\Modules\Intelligence\Listeners\HandleScanFinished;
+use App\Modules\Scans\Events\ScanFinished;
 use App\Modules\Settings\SystemSettings;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Auth\Events\Login;
@@ -37,12 +39,17 @@ class AppServiceProvider extends ServiceProvider
         }
 
         // Re-apply locale and tenant resolution on Livewire update requests.
+        Event::listen(ScanFinished::class, HandleScanFinished::class);
+
         Livewire::addPersistentMiddleware([SetLocale::class, ResolveCurrentOrganization::class]);
 
         RateLimiter::for('business-writes', function (Request $request) {
             return Limit::perMinute((int) config('visilumo.rate_limits.business_writes_per_minute', 30))
                 ->by($request->user()?->getKey() ?: $request->ip());
         });
+
+        RateLimiter::for('ai-actions', fn (Request $request) => Limit::perMinute((int) config('visilumo.rate_limits.ai_actions_per_minute', 10))
+            ->by($request->user()?->getKey() ?: $request->ip()));
 
         RateLimiter::for('webhooks', fn (Request $request) => Limit::perMinute(120)->by($request->ip()));
 

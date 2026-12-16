@@ -12,7 +12,7 @@ class ApiUsageRecorder
     /** @param array<string, mixed> $attributes Explicit attributes win over the current UsageContext. */
     public function record(string $provider, string $operation, array $attributes = []): ApiUsageLog
     {
-        $attributes = array_filter($attributes, fn ($v) => $v !== null) + $this->context->attributes();
+        $attributes = array_filter($attributes, fn ($v) => $v !== null) + $this->context->attributes() + $this->context->aiAttributes();
 
         return ApiUsageLog::create(array_merge([
             'provider' => $provider,

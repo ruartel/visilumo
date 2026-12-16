@@ -41,6 +41,9 @@ return [
         'google_places' => ['api_key' => env('GOOGLE_PLACES_API_KEY')],
         'google_pagespeed' => ['api_key' => env('GOOGLE_PAGESPEED_API_KEY')],
         'dataforseo' => ['login' => env('DATAFORSEO_LOGIN'), 'password' => env('DATAFORSEO_PASSWORD')],
+        'openai' => ['api_key' => env('OPENAI_API_KEY')],
+        'anthropic' => ['api_key' => env('ANTHROPIC_API_KEY')],
+        'gemini' => ['api_key' => env('GEMINI_API_KEY')],
     ],
 
     'google_places' => [
@@ -60,7 +63,7 @@ return [
     */
     'http' => [
         'connect_timeout' => 5,
-        'timeouts' => ['default' => 20, 'google_pagespeed' => 90, 'dataforseo' => 60],
+        'timeouts' => ['default' => 20, 'google_pagespeed' => 90, 'dataforseo' => 60, 'openai' => 90, 'anthropic' => 90, 'gemini' => 90],
         'retries' => 2,
         'retry_base_ms' => 500,
         'rate_limits' => ['default' => 60, 'google_places' => 300, 'google_pagespeed' => 60, 'dataforseo' => 120],
@@ -200,6 +203,10 @@ return [
         'provider_requests_days' => 90,
         'api_usage_logs_days' => 400,
         'scan_evidence_days' => 730,
+        // Phase 3 (AI). Raw GEO answer text expires separately (visilumo.ai.geo.response_text_days).
+        'ai_executions_days' => (int) env('VISILUMO_AI_EXECUTIONS_DAYS', 180),
+        'advisor_messages_days' => (int) env('VISILUMO_ADVISOR_MESSAGES_DAYS', 365),
+        'generated_contents_days' => (int) env('VISILUMO_GENERATED_CONTENT_DAYS', 730),
     ],
 
     /*
@@ -224,5 +231,107 @@ return [
                 'search.query' => env('VISILUMO_PRICE_DATAFORSEO_SERP_MICROS') !== null ? (int) env('VISILUMO_PRICE_DATAFORSEO_SERP_MICROS') : null,
             ],
         ],
+    ],
+
+    /*
+    | Phase 3: AI intelligence engine. See docs/AI_ARCHITECTURE.md, AI_PROVIDERS.md, AI_COSTS.md.
+    | Model identifiers and prices are data (ai_models / ai_task_routes tables, admin panel); the values
+    | below are only bootstrap defaults. Every route defaults to the free, offline "fake" provider.
+    */
+    'ai' => [
+        // Default provider/model for every task until a route is configured in the admin panel.
+        'default_provider' => env('VISILUMO_AI_PROVIDER', env('VISILUMO_AI_DRIVER', 'fake')),
+        'default_model' => env('VISILUMO_AI_MODEL', 'fake-model-1'),
+
+        // Emergency stop for ALL AI work (fake included). Runtime override: AiSettings (admin).
+        'kill_switch' => (bool) env('VISILUMO_AI_KILL_SWITCH', false),
+
+        // Feature switches (runtime-editable): expensive features can be disabled globally.
+        'features' => [
+            'intelligence' => true,
+            'geo' => (bool) env('VISILUMO_AI_GEO_ENABLED', true),
+            'advisor' => (bool) env('VISILUMO_AI_ADVISOR_ENABLED', true),
+            'content' => (bool) env('VISILUMO_AI_CONTENT_ENABLED', true),
+            // Generate an intelligence report automatically when a scan finishes (costs quota). Off by default.
+            'auto_after_scan' => (bool) env('VISILUMO_AI_AUTO_AFTER_SCAN', false),
+        ],
+
+        // AI budgets in micro-USD on top of the shared API budgets (NULL = no cap).
+        'budgets' => [
+            'daily_micros' => env('VISILUMO_AI_DAILY_BUDGET_MICROS') !== null ? (int) env('VISILUMO_AI_DAILY_BUDGET_MICROS') : 2_000_000,
+            'monthly_micros' => env('VISILUMO_AI_MONTHLY_BUDGET_MICROS') !== null ? (int) env('VISILUMO_AI_MONTHLY_BUDGET_MICROS') : 30_000_000,
+            'business_monthly_micros' => env('VISILUMO_AI_BUSINESS_MONTHLY_BUDGET_MICROS') !== null ? (int) env('VISILUMO_AI_BUSINESS_MONTHLY_BUDGET_MICROS') : 2_000_000,
+            // Optional daily cap per task type, e.g. ['geo_visibility_query' => 1_000_000].
+            'task_daily_micros' => [],
+            // Hard cap for one call when the route sets none.
+            'default_max_cost_per_call_micros' => 50_000,
+            // Conservative per-call estimate when a paid model has no configured price.
+            'unknown_model_estimate_micros' => 50_000,
+        ],
+
+        // A successful execution with the same organization, task, prompt version, model and context hash
+        // is reused instead of calling the provider again, for this many days. 0 = never reuse.
+        'reuse_days' => (int) env('VISILUMO_AI_REUSE_DAYS', 30),
+
+        'context' => [
+            // Rough upper bound of the business context sent to a model (characters of JSON).
+            'max_chars' => 24_000,
+            'advisor_max_chars' => 12_000,
+            'max_findings' => 30,
+            'max_evidence' => 60,
+            'max_competitors' => 5,
+            'max_reviews' => 10,
+            'max_text' => 300,
+            'score_history' => 5,
+        ],
+
+        'advisor' => [
+            'max_question_chars' => 1000,
+            'recent_messages' => 4,
+            'summary_after_messages' => 8,
+        ],
+
+        'geo' => [
+            // Providers a GEO run may use, each with its own model and grounding mode (admin can edit the routes).
+            'providers' => ['fake'],
+            // Model per GEO provider (must also be an enabled ai_models row for paid providers).
+            'models' => [
+                'fake' => 'fake-model-1',
+                'openai' => 'gpt-5.4-mini',
+                'anthropic' => 'claude-haiku-5-5',
+                'gemini' => 'gemini-3.1-flash-lite',
+            ],
+            // Ask grounded (web search) answers where the provider supports it; costs extra per search.
+            'web_search' => (bool) env('VISILUMO_GEO_WEB_SEARCH', true),
+            'samples_per_query' => 2,
+            // Minimum valid (non-branded) observations before a GEO score is shown.
+            'min_observations' => 5,
+            // How long raw answer text is kept (days). 0 = never stored; mentions and citations are kept.
+            'response_text_days' => 90,
+            'max_query_chars' => 300,
+            // Extract unknown businesses with an extra AI call per answer (costs money). Off by default.
+            'ai_mention_extraction' => false,
+            'method_version' => 'geo-v1',
+        ],
+
+        // Bootstrap routes per task (economy models for simple tasks). Admin routes (ai_task_routes) win.
+        'routes' => [
+            'business_summary' => ['max_input_tokens' => 6000, 'max_output_tokens' => 1200],
+            'business_intelligence' => ['max_input_tokens' => 9000, 'max_output_tokens' => 3000],
+            'competitor_analysis' => ['max_input_tokens' => 8000, 'max_output_tokens' => 2000],
+            'reputation_analysis' => ['max_input_tokens' => 6000, 'max_output_tokens' => 2000],
+            'opportunity_discovery' => ['max_input_tokens' => 8000, 'max_output_tokens' => 2000],
+            'recommendations' => ['max_input_tokens' => 9000, 'max_output_tokens' => 3500],
+            'action_plan' => ['max_input_tokens' => 6000, 'max_output_tokens' => 1500, 'is_enabled' => false],
+            'keyword_suggestion' => ['max_input_tokens' => 4000, 'max_output_tokens' => 800],
+            'content_generation' => ['max_input_tokens' => 5000, 'max_output_tokens' => 1500],
+            'business_advisor' => ['max_input_tokens' => 7000, 'max_output_tokens' => 1000],
+            'geo_query_generation' => ['max_input_tokens' => 3000, 'max_output_tokens' => 800],
+            'geo_visibility_query' => ['max_input_tokens' => 500, 'max_output_tokens' => 800],
+            'mention_extraction' => ['max_input_tokens' => 3000, 'max_output_tokens' => 600],
+        ],
+
+        // Anthropic Messages API version header (verify in the official docs before enabling).
+        'anthropic_version' => env('ANTHROPIC_API_VERSION', '2026-10-21'),
     ],
 ];

@@ -13,3 +13,4 @@ Schedule::command('discovery:prune-candidates')->dailyAt('03:15');
 Schedule::command('scans:schedule')->hourly()->withoutOverlapping();
 Schedule::command('api:reconcile')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('visilumo:prune')->dailyAt('03:30')->withoutOverlapping();
+Schedule::command('ai:recover-stale')->everyFifteenMinutes()->withoutOverlapping();
