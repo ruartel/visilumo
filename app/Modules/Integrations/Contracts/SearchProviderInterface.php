@@ -2,13 +2,16 @@
 
 namespace App\Modules\Integrations\Contracts;
 
-use App\Modules\Integrations\Data\SearchQuery;
+use App\Modules\Integrations\Data\SearchRequest;
 use App\Modules\Integrations\Data\SearchResultSet;
 
-/** Organic search results provider (a licensed SERP API; never scrape search engines directly). */
+/**
+ * Search engine results from a licensed SERP API (never scrape search engines directly).
+ * Implementations return organic, paid and local-pack items with their own per-type positions.
+ */
 interface SearchProviderInterface
 {
     public function key(): string;
 
-    public function search(SearchQuery $query): SearchResultSet;
+    public function search(SearchRequest $query): SearchResultSet;
 }

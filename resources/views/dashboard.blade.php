@@ -6,7 +6,7 @@
                 <p class="text-sm text-gray-500">{{ $organization->name }} · {{ __('billing.plan') }}: {{ $plan->localizedName() }}</p>
             </div>
             @can('create', App\Models\Business::class)
-                <a href="{{ route('businesses.create') }}" class="inline-flex items-center rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500">
+                <a href="{{ route('businesses.create') }}" class="inline-flex items-center rounded-md bg-navy-600 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-500">
                     {{ __('businesses.add') }}
                 </a>
             @endcan
@@ -24,7 +24,7 @@
         <div class="bg-white shadow-sm rounded-lg">
             <div class="border-b border-gray-100 px-6 py-4 flex items-center justify-between">
                 <h3 class="font-semibold text-gray-800">{{ __('dashboard.recent_businesses') }}</h3>
-                <a href="{{ route('businesses.index') }}" class="text-sm text-indigo-600 hover:underline">{{ __('common.view_all') }}</a>
+                <a href="{{ route('businesses.index') }}" class="text-sm text-navy-600 hover:underline">{{ __('common.view_all') }}</a>
             </div>
             @forelse ($businesses as $business)
                 <a href="{{ route('businesses.show', $business) }}" class="flex items-center justify-between px-6 py-4 border-b border-gray-50 hover:bg-gray-50">

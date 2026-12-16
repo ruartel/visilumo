@@ -4,11 +4,16 @@ namespace App\Modules\Integrations\Support;
 
 use App\Models\ApiUsageLog;
 
+/** Records one provider call (real or fake) with attribution from the current UsageContext. Never pass secrets. */
 class ApiUsageRecorder
 {
-    /** @param array<string, mixed> $attributes */
+    public function __construct(private readonly UsageContext $context) {}
+
+    /** @param array<string, mixed> $attributes Explicit attributes win over the current UsageContext. */
     public function record(string $provider, string $operation, array $attributes = []): ApiUsageLog
     {
+        $attributes = array_filter($attributes, fn ($v) => $v !== null) + $this->context->attributes();
+
         return ApiUsageLog::create(array_merge([
             'provider' => $provider,
             'operation' => $operation,

@@ -1,0 +1,41 @@
+<?php
+
+return [
+    'title' => 'נראות בחיפוש',
+    'types' => [
+        'organic' => 'אורגני',
+        'paid' => 'מודעות',
+        'local_pack' => 'תוצאות מפה',
+    ],
+    'keyword' => 'ביטוי',
+    'intent' => 'סוג',
+    'device' => 'מכשיר',
+    'organic_position' => 'מיקום אורגני',
+    'local_pack' => 'תוצאות מפה',
+    'ads' => 'מודעות',
+    'not_found' => 'לא ב-:depth הראשונים',
+    'in_pack' => 'בתוצאות המפה (#:position)',
+    'not_in_pack' => 'לא בתוצאות המפה',
+    'no_pack' => 'לא הוצגו תוצאות מפה',
+    'ads_count' => 'מודעות: :count',
+    'no_ads' => 'אין מודעות',
+    'your_ad' => 'המודעה שלך במקום :position',
+    'failed' => 'לא ניתן היה לבדוק',
+    'context' => '‏:location · :language · :device · :depth ראשונים · :date',
+    'country' => 'ישראל',
+    'results_for' => 'תוצאות עבור ":keyword"',
+    'you' => 'אתם',
+    'competitor' => 'מתחרה',
+    'none' => 'אין תוצאות חיפוש בסריקה האחרונה.',
+    'separate_note' => 'תוצאות אורגניות, מודעות ותוצאות מפה מדורגות בנפרד ולעולם לא מאוחדות.',
+    'devices' => [
+        'mobile' => 'נייד',
+        'desktop' => 'מחשב',
+    ],
+    'summary' => [
+        'checked' => 'ביטויים שנבדקו',
+        'top3' => 'בשלושת הראשונים',
+        'top10' => 'בעשרת הראשונים',
+        'local' => 'בתוצאות המפה',
+    ],
+];

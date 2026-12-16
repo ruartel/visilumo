@@ -1,48 +1,78 @@
 # External API providers
 
-## Contracts (Phase 1: fakes only)
-| Interface | Purpose | Candidate real providers (Phase 2) | Fake |
+## Contracts and drivers
+| Interface | Purpose | Drivers | Default |
 |---|---|---|---|
-| `AiProviderInterface` | Recommendations, AI-visibility probing | OpenAI, Anthropic Claude | `FakeAiProvider` |
-| `SearchProviderInterface` | Organic rankings | A licensed SERP API (no direct scraping) | `FakeSearchProvider` |
-| `BusinessDataProviderInterface` | Listings, rating, reviews | Google Places | `FakeBusinessDataProvider` |
-| `WebsiteAuditProviderInterface` | Performance/SEO audit | Google PageSpeed Insights | `FakeWebsiteAuditProvider` |
-| `PaymentProviderInterface` | Hosted checkout, webhooks, refunds | Israeli/international gateway (TBD) | `FakePaymentProvider` |
-| `InvoiceProviderInterface` | Accounting documents | iCount | `FakeInvoiceProvider` |
+| `BusinessDataProviderInterface` | Find a business listing, details, rating, review count, hours | `fake`, `google_places` | `fake` |
+| `SearchProviderInterface` | Google results for a keyword: organic, ads and local pack (kept separate) | `fake`, `dataforseo` | `fake` |
+| `PerformanceProviderInterface` | Lighthouse lab data and CrUX field data, mobile/desktop | `fake`, `pagespeed` | `fake` |
+| `WebsiteAuditProviderInterface` | Technical, on-page and conversion checks | `fake`, `native` | `fake` |
+| `CompetitorDiscoveryProviderInterface` | Candidate competitors from listings near the business | `ListingsCompetitorDiscovery` (uses the business-data driver) | — |
+| `AiProviderInterface` | (Phase 3) recommendations, AI visibility | `fake` | `fake` |
+| `PaymentProviderInterface`, `InvoiceProviderInterface` | Billing (not in Phase 2) | `fake` | `fake` |
 
-Drivers are selected in `config/visilumo.php` (`VISILUMO_*_DRIVER`, default `fake`). An unknown driver
-throws, so a typo can never silently call a paid API.
+Drivers are chosen in `config/visilumo.php` (`VISILUMO_SEARCH_DRIVER`, `VISILUMO_BUSINESS_DATA_DRIVER`,
+`VISILUMO_PERFORMANCE_DRIVER`, `VISILUMO_WEBSITE_AUDIT_DRIVER`; `VISILUMO_PROVIDER_DRIVER` sets all).
+An unknown driver throws. Paid drivers cannot be resolved in the `testing` environment.
 
-Fakes are deterministic, offline, cost 0, record usage rows (`provider = fake`) and mark all output
-`DataProvenance::Simulated` (reviews prefixed `[Simulated review]`, domains under `example.com`).
+## Status of the real drivers
+| Driver | Built from | Tested | Live-verified |
+|---|---|---|---|
+| `google_places` | [Places API (New) Text Search](https://developers.google.com/maps/documentation/places/web-service/text-search), [Place Details](https://developers.google.com/maps/documentation/places/web-service/place-details), [field masks / SKUs](https://developers.google.com/maps/documentation/places/web-service/data-fields) | contract tests with faked HTTP (`RealDriversTest`) | **No** — needs an API key |
+| `dataforseo` | [Google Organic Live Advanced](https://docs.dataforseo.com/v3/serp/google/organic/live/advanced/) | contract tests with faked HTTP | **No** — needs an account |
+| `pagespeed` | [PageSpeed Insights API v5 runPagespeed](https://developers.google.com/speed/docs/insights/rest/v5/pagespeedapi/runpagespeed) | contract tests with faked HTTP | **No** — needs an API key |
+| `native` audit | our code (`app/Modules/WebsiteAudit`) | unit/feature tests (robots, analyzer, checks, SSRF) | Not run against real sites from CI |
 
-## Rules for real implementations
-1. Read and link the provider's **official documentation and terms** in this file before coding.
-   Do not invent endpoints, parameters or response formats; map only documented fields.
-2. Call `ApiCostGuard::ensureAllowed($provider)` immediately before every billable request.
-3. Record every call with `ApiUsageRecorder` (tokens/units, `cost_micros`, success, cached, duration).
-4. Return DTOs with correct `DataProvenance`; anything not returned is `null` / Missing — never estimated silently.
-5. Respect caching/retention terms. Cache only what terms allow (keyed by normalized request), and
-   record cache hits with `cached = true` and zero cost.
-6. Outbound URLs from users go through `UrlSafetyValidator::assertSafeToFetch()`.
-7. Credentials from `provider_settings` (encrypted) or `config/services.php`; never logged.
-8. Timeouts, retries with exponential backoff for 429/5xx only, and a circuit breaker via the provider `is_enabled` flag.
+Do not describe these drivers as working in production until they were run once against the live API
+with real keys and the output was checked.
 
-## Cost control
-| Control | Where |
-|---|---|
-| Global emergency kill switch | `/admin/api-usage-logs` header action → `system_settings.api.kill_switch` |
-| Global daily budget (micro-USD) | same page; default from `VISILUMO_DAILY_API_BUDGET_MICROS` (5 USD) |
-| Per-provider enable + daily budget | `/admin/provider-settings` |
-| Per-organization quotas | plan limits + `usage_counters` via `EntitlementService::consume()` |
-| Scan dedup & no concurrent duplicates | `scans.dedup_key`, unique `scans.active_lock`, unique queued jobs (Phase 2) |
-| Retries with backoff | queued job `backoff()` (Phase 2) |
-| Cost visibility | `/admin/api-usage-logs` with totals; dashboard widget shows today's spend vs budget |
+## Shared HTTP layer (`ProviderHttpClient`)
+Order for every paid call: `ApiCostGuard` (kill switch, `VISILUMO_PAID_APIS_ENABLED`, provider enabled)
+→ response cache (only providers whose terms allow it) → rate limiter → atomic budget reservation
+(`ApiBudgetService`) → request with timeouts → retries with exponential backoff (+ `Retry-After`) on
+connection errors, 429 and 5xx only → settle actual cost → usage log. Errors are short codes
+(`http_403`, `rate_limited`, `invalid_response`, `task_status_40501`, …).
 
-## Provider notes (to complete before enabling)
-- **OpenAI / Anthropic:** pricing per model changes; store per-model prices in `provider_settings.options`, not code.
-  Check data-usage/retention settings for API traffic.
-- **Google Places:** terms restrict caching of most content; place IDs may be stored. Attribution requirements apply when displaying data.
-- **PageSpeed Insights:** keyed API with quotas; audits are slow — run in queue.
-- **Search API:** choose a provider whose terms allow storing rank positions for historical charts.
-- **iCount:** confirm auth method, document types, VAT handling and idempotency support in the official API docs.
+## Google Places (New)
+- `POST https://places.googleapis.com/v1/places:searchText` (`textQuery`, `languageCode`, `regionCode`, `pageSize`)
+  and `GET https://places.googleapis.com/v1/places/{placeId}`; headers `X-Goog-Api-Key`, `X-Goog-FieldMask`.
+- Field mask: id, displayName, formattedAddress, types, primaryType, national/international phone,
+  websiteUri, rating, userRatingCount, businessStatus, googleMapsUri, location (+ regularOpeningHours on details).
+  These include Enterprise fields (phone, website, rating, hours) → Enterprise SKU. `reviews` only with
+  `VISILUMO_PLACES_INCLUDE_REVIEWS=true` (Enterprise + Atmosphere SKU).
+- Fields the provider does not return are `missing`; fields we did not request are `not_collected`.
+- Place IDs are validated (`^[A-Za-z0-9_-]{10,300}$`) before being put in a URL; a 404 = no listing.
+- Responses are **not** cached. Content retention: see `DATA_RETENTION.md`. Display needs Google attribution.
+
+## DataForSEO
+- `POST https://api.dataforseo.com/v3/serp/google/organic/live/advanced`, HTTP Basic auth, one task
+  per call: `keyword`, `location_code`, `language_code`, `device`, `depth`.
+- Israel: `location_code` 2376 (`DATAFORSEO_LOCATION_CODE_IL`); Hebrew `language_code` `he`.
+  **Verify both** with the free endpoints `/v3/serp/google/locations` and `/v3/serp/google/languages`
+  before enabling (not verified live).
+- Items of type `organic`, `paid` and `local_pack` are stored separately with `rank_group` as position;
+  other SERP features are ignored. Status codes other than 20000 are failures. `cost` from the response
+  is recorded as the actual cost. Responses are cached 12 h for identical tasks.
+- The business is matched by its domain and `domain_aliases` (subdomains included); local-pack items by
+  normalized name similarity ≥ 0.85 or domain.
+
+## PageSpeed Insights v5
+- `GET https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url&strategy&locale&category×4`,
+  key in the `X-Goog-Api-Key` header. URL is SSRF-validated first.
+- Category scores 0-1 → 0-100. Lab metrics from `lighthouseResult.audits[*].numericValue` (LCP, FCP, CLS,
+  TBT, Speed Index, TTI). Field data from `loadingExperience.metrics` (URL) or `originLoadingExperience`
+  (origin, labelled as such); CLS percentile is ×100 in CrUX. Lab and field data are stored and shown separately.
+- Free API with quotas; responses cached 12 h. Each request also consumes the plan's
+  `monthly_pagespeed_requests` quota.
+
+## Native website audit
+See `SECURITY.md` (fetcher) and `SCAN_ENGINE.md`. Pages per audit come from the plan
+(`max_pages_per_audit`, 1-20) capped by `website_audit.max_pages`.
+
+## Enabling a real provider (production checklist)
+1. Create the provider account/key yourself and restrict the key (Google: API restriction to the one API, IP restriction to the server).
+2. Put prices in `/admin/provider-settings` (unit costs) or `.env` (`API_COSTS.md`).
+3. Store credentials in `/admin/provider-settings` (encrypted) or `.env`.
+4. Set budgets: global daily/monthly, provider daily, plan `api_budget_micros_per_month`.
+5. Set `VISILUMO_PAID_APIS_ENABLED=true` and the driver env var; enable the provider row.
+6. Run one scan on an own test business and check the results, the usage log and the budgets.

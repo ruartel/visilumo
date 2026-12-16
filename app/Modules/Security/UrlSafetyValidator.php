@@ -89,11 +89,27 @@ class UrlSafetyValidator
      */
     public function assertSafeToFetch(string $url): void
     {
+        $this->resolveSafe($url);
+    }
+
+    /**
+     * Validates the URL and returns the resolved public IPs. Callers that fetch must connect ONLY to these
+     * addresses (DNS pinning) so a second, different DNS answer cannot redirect the request (DNS rebinding).
+     *
+     * @return non-empty-list<string>
+     *
+     * @throws UnsafeUrlException
+     */
+    public function resolveSafe(string $url): array
+    {
         if ($error = $this->validate($url)) {
             throw new UnsafeUrlException($error);
         }
 
         $host = (string) parse_url($url, PHP_URL_HOST);
+        if (function_exists('idn_to_ascii')) {
+            $host = idn_to_ascii($host) ?: $host;
+        }
         $ips = $this->resolve($host);
 
         if ($ips === []) {
@@ -105,17 +121,58 @@ class UrlSafetyValidator
                 throw new UnsafeUrlException('validation.safe_url.private_network');
             }
         }
+
+        return array_values($ips);
     }
 
     public function isPublicIp(string $ip): bool
     {
-        return filter_var(
-            $ip,
-            FILTER_VALIDATE_IP,
-            FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE,
-        ) !== false
-            // Ranges not covered by the PHP flags on all versions.
-            && ! $this->inCidr($ip, ['100.64.0.0/10', '192.0.0.0/24', '198.18.0.0/15', '169.254.0.0/16']);
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+            return false;
+        }
+
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+            return ! $this->inCidr6($ip, self::BLOCKED_IPV6);
+        }
+
+        // Ranges not covered by the PHP flags on all versions (CGNAT, IETF, benchmarking, link-local incl.
+        // cloud metadata 169.254.169.254, documentation, multicast, broadcast).
+        return ! $this->inCidr($ip, [
+            '0.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '192.0.0.0/24', '192.0.2.0/24',
+            '198.18.0.0/15', '198.51.100.0/24', '203.0.113.0/24', '224.0.0.0/4', '240.0.0.0/4',
+        ]);
+    }
+
+    /**
+     * IPv6 ranges that are not public unicast or that can embed/translate to IPv4 private addresses.
+     */
+    private const BLOCKED_IPV6 = [
+        '::/128', '::1/128', '::ffff:0:0/96', '64:ff9b::/96', '64:ff9b:1::/48', '100::/64', '2001::/23', '2001:db8::/32',
+        '2002::/16', 'fc00::/7', 'fe80::/10', 'fec0::/10', 'ff00::/8',
+    ];
+
+    /** @param list<string> $cidrs */
+    private function inCidr6(string $ip, array $cidrs): bool
+    {
+        $bin = inet_pton($ip);
+        if ($bin === false) {
+            return true;
+        }
+        foreach ($cidrs as $cidr) {
+            [$subnet, $bits] = explode('/', $cidr);
+            $net = inet_pton($subnet);
+            $bits = (int) $bits;
+            $bytes = intdiv($bits, 8);
+            if (substr($bin, 0, $bytes) !== substr($net, 0, $bytes)) {
+                continue;
+            }
+            $rest = $bits % 8;
+            if ($rest === 0 || ((ord($bin[$bytes]) ^ ord($net[$bytes])) & (0xFF << (8 - $rest)) & 0xFF) === 0) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @return list<string> */

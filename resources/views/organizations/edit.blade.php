@@ -35,7 +35,7 @@
         <div class="bg-white shadow-sm rounded-lg p-6">
             <h3 class="font-semibold text-gray-800">{{ __('billing.plan') }}: {{ $plan->localizedName() }}</h3>
             <p class="mt-1 text-sm text-gray-500">{{ __('billing.manage_coming') }}</p>
-            <a href="{{ route('pricing') }}" class="mt-2 inline-block text-sm text-indigo-600 hover:underline">{{ __('billing.view_plans') }}</a>
+            <a href="{{ route('pricing') }}" class="mt-2 inline-block text-sm text-navy-600 hover:underline">{{ __('billing.view_plans') }}</a>
         </div>
 
         @can('delete', $organization)

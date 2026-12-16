@@ -18,7 +18,7 @@ php artisan migrate --seed          # plans + demo data (demo only in local/test
 php artisan test                    # full suite (MySQL database `visilumo_test`, see phpunit.xml)
 ./vendor/bin/pint                   # code style (run before committing)
 php artisan queue:work --tries=3    # queue worker (database driver)
-php artisan schedule:work           # scheduler (local)
+php artisan schedule:work           # scheduler (local): scans:schedule, scans:recover-stale, api:reconcile, visilumo:prune
 ```
 Demo logins (local only): `owner@visilumo.test`, `viewer@visilumo.test`, `admin@visilumo.test` (super admin) — password `password`.
 
@@ -38,21 +38,33 @@ Demo logins (local only): `owner@visilumo.test`, `viewer@visilumo.test`, `admin@
    call `ApiCostGuard::ensureAllowed()` before every paid call, record usage via `ApiUsageRecorder`,
    validate outbound URLs with `UrlSafetyValidator::assertSafeToFetch()` (re-check each redirect),
    and be based on the provider's **official documentation** — never invent endpoints or payloads.
+   Paid calls go through `ProviderHttpClient::call()` (guard, cache, rate limit, atomic budget
+   reservation via `ApiBudgetService`, retries, settle, usage). Customer websites are fetched only with
+   `SafeHttpFetcher` (DNS-pinned, manual redirects, size caps). Never scrape Google result pages.
 6. **Honest data.** Every data point carries a `DataProvenance` (verified / estimated / missing /
    recommendation / simulated). Never fabricate reviews, rankings, ratings or competitor facts. Missing is missing.
 7. **AI prompts.** Untrusted content goes only into `AiRequest::$untrustedContext` and is wrapped by
    `PromptGuard`. Treat model output as untrusted (escape on render, never execute).
 8. **No paid APIs or real payments in development.** All drivers default to `fake`. Unknown drivers throw.
+   Paid drivers also need `VISILUMO_PAID_APIS_ENABLED=true` and an enabled provider row; tests must use
+   fakes or `Http::fake()` with `Http::preventStrayRequests()`. Prices are data (`ProviderPricing`), never code.
 9. **Translations.** Every UI string goes through `__()` with keys in both `lang/en` and `lang/he`
    (a test enforces parity). Use logical Tailwind utilities (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`, `text-start`).
 10. **Audit** security-relevant actions with `AuditLogger::log()`. Never log secrets, tokens or card data.
+
+11. **Scans.** Each step is a class in `app/Modules/Scans/Steps` run by `ScanStepExecutor` (tenant context,
+    atomic claim, error → short code). Optional steps skip with a reason instead of failing the scan. Never
+    hold a DB transaction across a provider call. Evidence goes through `EvidenceWriter` with a
+    `DataAvailability`; scoring changes must bump `visilumo.scoring.version` (see docs/SCORING.md).
 
 ## Where things live
 - `app/Modules/Tenancy` — organizations, memberships, account deletion
 - `app/Modules/Businesses` — business/location/keyword/competitor rules
 - `app/Modules/Billing` — entitlements, payment & invoice contracts, fakes
 - `app/Modules/Integrations` — AI/search/business-data/website-audit contracts, DTOs, fakes, cost guard, prompt guard
-- `app/Modules/Security` — SSRF-safe URL validation
+- `app/Modules/Security` — SSRF-safe URL validation and `SafeHttpFetcher`
+- `app/Modules/Scans` — scan service, orchestrator, jobs, steps, scheduler (docs/SCAN_ENGINE.md)
+- `app/Modules/WebsiteAudit`, `Search`, `Competitors`, `Evidence`, `Scoring`, `Retention`, `Discovery`
 - `app/Modules/Audit`, `app/Modules/Settings`
 - `app/Filament` — super admin panel (authorizes on `is_super_admin`, not on customer policies)
 - `app/Support/Tenancy/TenantContext.php` — current tenant (scoped singleton)

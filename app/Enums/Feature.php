@@ -14,12 +14,20 @@ enum Feature: string
     case MaxLocationsPerBusiness = 'max_locations_per_business';
     case MaxKeywordsPerBusiness = 'max_keywords_per_business';
     case MaxCompetitorsPerBusiness = 'max_competitors_per_business';
+    // Per-scan scope limits.
+    case MaxPagesPerAudit = 'max_pages_per_audit';
+    case MaxResultsPerQuery = 'max_results_per_query';
+    // Minimum days between scheduled scans of one business (NULL = no automatic scans).
+    case ScanFrequencyDays = 'scan_frequency_days';
+    // Monthly external API budget per organization in micro-USD (enforced by ApiBudgetService).
+    case ApiBudgetMicrosPerMonth = 'api_budget_micros_per_month';
 
     // Usage-based limits (counted per calendar month in usage_counters).
     case MonthlyScans = 'monthly_scans';
     case MonthlyAiVisibilityChecks = 'monthly_ai_visibility_checks';
     case MonthlyWebsiteAudits = 'monthly_website_audits';
     case MonthlyPdfReports = 'monthly_pdf_reports';
+    case MonthlyPagespeedRequests = 'monthly_pagespeed_requests';
 
     // Boolean capabilities (limit 0 = disabled, any other value = enabled).
     case CompetitorMonitoring = 'competitor_monitoring';

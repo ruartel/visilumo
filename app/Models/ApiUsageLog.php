@@ -10,7 +10,8 @@ class ApiUsageLog extends Model
     public const UPDATED_AT = null;
 
     protected $fillable = [
-        'organization_id', 'scan_id', 'provider', 'operation', 'units', 'input_tokens',
+        'organization_id', 'user_id', 'business_id', 'scan_id', 'provider_request_id', 'provider', 'operation', 'request_type',
+        'units', 'estimated_cost_micros', 'http_status', 'input_tokens',
         'output_tokens', 'cost_micros', 'cost_currency', 'success', 'cached', 'duration_ms', 'error',
     ];
 
