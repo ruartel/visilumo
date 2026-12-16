@@ -203,6 +203,10 @@ return [
         'provider_requests_days' => 90,
         'api_usage_logs_days' => 400,
         'scan_evidence_days' => 730,
+        // Phase 3 (AI). Raw GEO answer text expires separately (visilumo.ai.geo.response_text_days).
+        'ai_executions_days' => (int) env('VISILUMO_AI_EXECUTIONS_DAYS', 180),
+        'advisor_messages_days' => (int) env('VISILUMO_ADVISOR_MESSAGES_DAYS', 365),
+        'generated_contents_days' => (int) env('VISILUMO_GENERATED_CONTENT_DAYS', 730),
     ],
 
     /*
@@ -321,7 +325,7 @@ return [
             'action_plan' => ['max_input_tokens' => 6000, 'max_output_tokens' => 1500, 'is_enabled' => false],
             'keyword_suggestion' => ['max_input_tokens' => 4000, 'max_output_tokens' => 800],
             'content_generation' => ['max_input_tokens' => 5000, 'max_output_tokens' => 1500],
-            'business_advisor' => ['max_input_tokens' => 5000, 'max_output_tokens' => 1000],
+            'business_advisor' => ['max_input_tokens' => 7000, 'max_output_tokens' => 1000],
             'geo_query_generation' => ['max_input_tokens' => 3000, 'max_output_tokens' => 800],
             'geo_visibility_query' => ['max_input_tokens' => 500, 'max_output_tokens' => 800],
             'mention_extraction' => ['max_input_tokens' => 3000, 'max_output_tokens' => 600],
