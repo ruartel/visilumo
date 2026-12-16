@@ -284,6 +284,10 @@ class IntelligenceService
             $versions[] = $task->value.':'.$versionId.':'.$route->provider.':'.$route->model;
         }
 
-        return hash('sha256', implode('|', [self::VERSION, $scan->getKey(), $context->hash, $depth, $locale, implode(',', $components), implode(',', $versions)]));
+        // Recommendations are an output of reports themselves; leaving them out keeps a repeated request
+        // (double click, second tab) on the same report instead of producing a new one.
+        $inputHash = $this->contexts->hash(array_diff_key($context->data, ['existing_recommendations' => true]));
+
+        return hash('sha256', implode('|', [self::VERSION, $scan->getKey(), $inputHash, $depth, $locale, implode(',', $components), implode(',', $versions)]));
     }
 }

@@ -276,7 +276,8 @@ class BusinessContextBuilder
         return array_filter($evidence, fn ($id) => str_contains($json, '"'.$id.'"'), ARRAY_FILTER_USE_KEY);
     }
 
-    private function hash(array $data): string
+    /** Canonical (key-order independent) hash of context data. */
+    public function hash(array $data): string
     {
         $canonical = function ($v) use (&$canonical) {
             if (! is_array($v)) {
