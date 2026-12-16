@@ -23,8 +23,11 @@ class PlanSeeder extends Seeder
 
             $plan = Plan::query()->firstOrCreate(['code' => $definition['code']], $definition);
 
-            if ($plan->wasRecentlyCreated) {
-                foreach ($limits as $feature => $value) {
+            // New plans get every limit. Existing plans only get limits for features they do not have yet
+            // (e.g. Phase 3 AI features); values edited in the admin panel are never overwritten.
+            $existing = $plan->wasRecentlyCreated ? [] : $plan->featureLimits()->pluck('feature')->all();
+            foreach ($limits as $feature => $value) {
+                if (! in_array($feature, $existing, true)) {
                     $plan->featureLimits()->create(['feature' => $feature, 'limit_value' => $value]);
                 }
             }
@@ -51,6 +54,12 @@ class PlanSeeder extends Seeder
                     $f(Feature::MonthlyPdfReports) => 0,
                     $f(Feature::CompetitorMonitoring) => 0, $f(Feature::ReputationAnalysis) => 0,
                     $f(Feature::AiRecommendations) => 1, $f(Feature::ScheduledAudits) => 0,
+                    $f(Feature::MaxPagesPerAudit) => 1, $f(Feature::MaxResultsPerQuery) => 10, $f(Feature::MonthlyPagespeedRequests) => 2,
+                    $f(Feature::MonthlyAiAnalyses) => 1, $f(Feature::FullAiAnalysis) => 0, $f(Feature::MaxVisibleRecommendations) => 3,
+                    $f(Feature::MaxGeoQueriesPerBusiness) => 1, $f(Feature::MaxGeoProviders) => 1, $f(Feature::GeoSamplesPerQuery) => 1,
+                    $f(Feature::MonthlyAdvisorMessages) => 0, $f(Feature::MonthlyContentGenerations) => 0, $f(Feature::ActionPlanHorizonDays) => 0,
+                    $f(Feature::AiCompetitorIntelligence) => 0, $f(Feature::AiBudgetMicrosPerMonth) => 50_000,
+                    $f(Feature::ScanFrequencyDays) => 0, $f(Feature::ApiBudgetMicrosPerMonth) => 200_000,
                 ],
             ],
             [
@@ -63,10 +72,16 @@ class PlanSeeder extends Seeder
                 'limits' => [
                     $f(Feature::MaxBusinesses) => 1, $f(Feature::MaxTeamMembers) => 1, $f(Feature::MaxLocationsPerBusiness) => 1,
                     $f(Feature::MaxKeywordsPerBusiness) => 10, $f(Feature::MaxCompetitorsPerBusiness) => 3,
-                    $f(Feature::MonthlyScans) => 1, $f(Feature::MonthlyAiVisibilityChecks) => 1, $f(Feature::MonthlyWebsiteAudits) => 1,
+                    $f(Feature::MonthlyScans) => 1, $f(Feature::MonthlyAiVisibilityChecks) => 3, $f(Feature::MonthlyWebsiteAudits) => 1,
                     $f(Feature::MonthlyPdfReports) => 1,
                     $f(Feature::CompetitorMonitoring) => 1, $f(Feature::ReputationAnalysis) => 1,
                     $f(Feature::AiRecommendations) => 1, $f(Feature::ScheduledAudits) => 0,
+                    $f(Feature::MaxPagesPerAudit) => 5, $f(Feature::MaxResultsPerQuery) => 20, $f(Feature::MonthlyPagespeedRequests) => 10,
+                    $f(Feature::MonthlyAiAnalyses) => 1, $f(Feature::FullAiAnalysis) => 1, $f(Feature::MaxVisibleRecommendations) => null,
+                    $f(Feature::MaxGeoQueriesPerBusiness) => 3, $f(Feature::MaxGeoProviders) => 1, $f(Feature::GeoSamplesPerQuery) => 1,
+                    $f(Feature::MonthlyAdvisorMessages) => 0, $f(Feature::MonthlyContentGenerations) => 3, $f(Feature::ActionPlanHorizonDays) => 30,
+                    $f(Feature::AiCompetitorIntelligence) => 1, $f(Feature::AiBudgetMicrosPerMonth) => 500_000,
+                    $f(Feature::ScanFrequencyDays) => 0, $f(Feature::ApiBudgetMicrosPerMonth) => 1_000_000,
                 ],
             ],
             [
@@ -84,6 +99,12 @@ class PlanSeeder extends Seeder
                     $f(Feature::MonthlyPdfReports) => 4,
                     $f(Feature::CompetitorMonitoring) => 1, $f(Feature::ReputationAnalysis) => 1,
                     $f(Feature::AiRecommendations) => 1, $f(Feature::ScheduledAudits) => 1,
+                    $f(Feature::MaxPagesPerAudit) => 5, $f(Feature::MaxResultsPerQuery) => 20, $f(Feature::MonthlyPagespeedRequests) => 60,
+                    $f(Feature::MonthlyAiAnalyses) => 4, $f(Feature::FullAiAnalysis) => 1, $f(Feature::MaxVisibleRecommendations) => null,
+                    $f(Feature::MaxGeoQueriesPerBusiness) => 5, $f(Feature::MaxGeoProviders) => 2, $f(Feature::GeoSamplesPerQuery) => 2,
+                    $f(Feature::MonthlyAdvisorMessages) => 20, $f(Feature::MonthlyContentGenerations) => 10, $f(Feature::ActionPlanHorizonDays) => 90,
+                    $f(Feature::AiCompetitorIntelligence) => 1, $f(Feature::AiBudgetMicrosPerMonth) => 2_000_000,
+                    $f(Feature::ScanFrequencyDays) => 7, $f(Feature::ApiBudgetMicrosPerMonth) => 3_000_000,
                 ],
             ],
             [
@@ -101,6 +122,12 @@ class PlanSeeder extends Seeder
                     $f(Feature::MonthlyPdfReports) => 15,
                     $f(Feature::CompetitorMonitoring) => 1, $f(Feature::ReputationAnalysis) => 1,
                     $f(Feature::AiRecommendations) => 1, $f(Feature::ScheduledAudits) => 1,
+                    $f(Feature::MaxPagesPerAudit) => 20, $f(Feature::MaxResultsPerQuery) => 50, $f(Feature::MonthlyPagespeedRequests) => 300,
+                    $f(Feature::MonthlyAiAnalyses) => 8, $f(Feature::FullAiAnalysis) => 1, $f(Feature::MaxVisibleRecommendations) => null,
+                    $f(Feature::MaxGeoQueriesPerBusiness) => 15, $f(Feature::MaxGeoProviders) => 3, $f(Feature::GeoSamplesPerQuery) => 2,
+                    $f(Feature::MonthlyAdvisorMessages) => 60, $f(Feature::MonthlyContentGenerations) => 30, $f(Feature::ActionPlanHorizonDays) => 90,
+                    $f(Feature::AiCompetitorIntelligence) => 1, $f(Feature::AiBudgetMicrosPerMonth) => 6_000_000,
+                    $f(Feature::ScanFrequencyDays) => 7, $f(Feature::ApiBudgetMicrosPerMonth) => 10_000_000,
                 ],
             ],
             [
@@ -116,6 +143,12 @@ class PlanSeeder extends Seeder
                     $f(Feature::MonthlyPdfReports) => 100,
                     $f(Feature::CompetitorMonitoring) => 1, $f(Feature::ReputationAnalysis) => 1,
                     $f(Feature::AiRecommendations) => 1, $f(Feature::ScheduledAudits) => 1,
+                    $f(Feature::MaxPagesPerAudit) => 20, $f(Feature::MaxResultsPerQuery) => 50, $f(Feature::MonthlyPagespeedRequests) => 2000,
+                    $f(Feature::MonthlyAiAnalyses) => 50, $f(Feature::FullAiAnalysis) => 1, $f(Feature::MaxVisibleRecommendations) => null,
+                    $f(Feature::MaxGeoQueriesPerBusiness) => 25, $f(Feature::MaxGeoProviders) => 3, $f(Feature::GeoSamplesPerQuery) => 3,
+                    $f(Feature::MonthlyAdvisorMessages) => 300, $f(Feature::MonthlyContentGenerations) => 150, $f(Feature::ActionPlanHorizonDays) => 90,
+                    $f(Feature::AiCompetitorIntelligence) => 1, $f(Feature::AiBudgetMicrosPerMonth) => 30_000_000,
+                    $f(Feature::ScanFrequencyDays) => 1, $f(Feature::ApiBudgetMicrosPerMonth) => 50_000_000,
                 ],
             ],
         ];

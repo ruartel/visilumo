@@ -5,7 +5,7 @@
             <div class="rounded-lg border border-gray-200 p-4">
                 <div class="flex items-baseline justify-between">
                     <h2 class="font-semibold text-lg">{{ $plan->localizedName() }}</h2>
-                    <div class="text-indigo-700 font-semibold">
+                    <div class="text-navy-700 font-semibold">
                         @if ($plan->price_monthly_minor)
                             {{ \App\Support\Money::format($plan->price_monthly_minor, $plan->currency) }} / {{ __('billing.month') }}
                         @elseif ($plan->price_one_time_minor)

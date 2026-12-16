@@ -1,0 +1,142 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\Filament\Pages\AiSettingsPage;
+use App\Filament\Resources\Ai\ManageAiPromptVersions;
+use App\Models\AiModel;
+use App\Models\AiPrompt;
+use App\Models\AiPromptVersion;
+use App\Models\User;
+use App\Modules\Ai\AiSettings;
+use App\Modules\Ai\Prompts\PromptRepository;
+use Database\Seeders\AiSeeder;
+use Filament\Facades\Filament;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use InvalidArgumentException;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class AiAdminTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function superAdmin(): User
+    {
+        $admin = User::factory()->create();
+        $admin->forceFill(['is_super_admin' => true])->save();
+
+        return $admin;
+    }
+
+    public function test_super_admin_can_open_every_ai_admin_page(): void
+    {
+        $this->seed(AiSeeder::class);
+        $this->actingAs($this->superAdmin());
+
+        foreach (['/admin/ai-models', '/admin/ai-task-routes', '/admin/ai-prompt-versions', '/admin/ai-executions', '/admin/intelligence-reports',
+            '/admin/geo-runs', '/admin/recommendations', '/admin/generated-contents', '/admin/ai-settings', '/admin'] as $url) {
+            $this->get($url)->assertOk();
+        }
+    }
+
+    public function test_regular_users_cannot_open_ai_admin_pages(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        foreach (['/admin/ai-models', '/admin/ai-prompt-versions', '/admin/ai-settings', '/admin/ai-executions'] as $url) {
+            $this->get($url)->assertForbidden();
+        }
+    }
+
+    public function test_paid_models_are_seeded_disabled_with_dated_prices(): void
+    {
+        $this->seed(AiSeeder::class);
+
+        $this->assertDatabaseHas('ai_models', ['provider' => 'anthropic', 'model' => 'claude-haiku-5-5', 'is_enabled' => false, 'input_micros_per_mtok' => 100_000, 'output_micros_per_mtok' => 500_000]);
+        $this->assertDatabaseHas('ai_models', ['provider' => 'openai', 'model' => 'gpt-5.4-mini', 'is_enabled' => false]);
+        $this->assertDatabaseMissing('ai_models', ['provider' => 'openai', 'is_enabled' => true]);
+        $this->assertDatabaseMissing('ai_task_routes', ['provider' => 'openai']);
+        $this->assertSame(0, AiModel::query()->where('provider', '!=', 'fake')->whereNull('prices_checked_at')->count());
+    }
+
+    public function test_ai_settings_page_saves_kill_switch_and_budgets(): void
+    {
+        $this->actingAs($this->superAdmin());
+        Filament::setCurrentPanel('admin');
+
+        Livewire::test(AiSettingsPage::class)
+            ->set('data.kill_switch', true)
+            ->set('data.daily_usd', 3.5)
+            ->set('data.geo_samples', 9)
+            ->call('save')
+            ->assertHasErrors(['data.geo_samples']);
+        $this->assertFalse(app(AiSettings::class)->killSwitchEnabled(), 'Invalid input saves nothing.');
+
+        Livewire::test(AiSettingsPage::class)
+            ->set('data.kill_switch', true)
+            ->set('data.daily_usd', 3.5)
+            ->set('data.geo_samples', 4)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $settings = app(AiSettings::class);
+        $this->assertTrue($settings->killSwitchEnabled());
+        $this->assertSame(3_500_000, $settings->dailyBudgetMicros());
+        $this->assertSame(4, $settings->geoSamplesPerQuery());
+    }
+
+    public function test_prompt_versions_draft_publish_and_rollback(): void
+    {
+        $admin = $this->superAdmin();
+        $repo = app(PromptRepository::class);
+        $repo->ensureSeeded();
+        $prompt = AiPrompt::query()->where('key', 'business_summary')->firstOrFail();
+        $v1 = $prompt->publishedVersion;
+
+        $draft = $repo->createDraft($prompt, $admin, ['system_instructions' => $v1->system_instructions."\nBe brief.", 'change_note' => 'shorter']);
+        $this->assertSame('draft', $draft->status);
+        $repo->publish($draft, $admin);
+        $this->assertSame($draft->id, $repo->published('business_summary')->id);
+        $this->assertSame('archived', $v1->fresh()->status);
+
+        $repo->publish($v1->fresh(), $admin); // rollback
+        $this->assertSame($v1->id, $repo->published('business_summary')->id);
+
+        $this->expectException(InvalidArgumentException::class);
+        $repo->updateDraft($v1->fresh(), ['system_instructions' => 'changed']); // published versions are immutable
+    }
+
+    public function test_publishing_rejects_unknown_placeholders_and_template_code(): void
+    {
+        $admin = $this->superAdmin();
+        $repo = app(PromptRepository::class);
+        $repo->ensureSeeded();
+        $prompt = AiPrompt::query()->where('key', 'business_summary')->firstOrFail();
+
+        foreach (['Use {{ api_key }} here.', 'Run @php echo 1; @endphp', 'Show {!! $secret !!}', '{{ config("app.key") }}'] as $template) {
+            $draft = $repo->createDraft($prompt, $admin, ['user_template' => $template]);
+            try {
+                $repo->publish($draft, $admin);
+                $this->fail('Published an unsafe template: '.$template);
+            } catch (InvalidArgumentException) {
+                $this->assertSame('draft', $draft->fresh()->status);
+            }
+        }
+    }
+
+    public function test_prompt_test_run_uses_the_fake_provider_only(): void
+    {
+        $this->seed(AiSeeder::class);
+        $this->actingAs($this->superAdmin());
+        Filament::setCurrentPanel('admin');
+        $version = AiPromptVersion::query()->whereHas('prompt', fn ($q) => $q->where('key', 'recommendations'))->firstOrFail();
+
+        Livewire::test(ManageAiPromptVersions::class)
+            ->callTableAction('testRun', $version, ['locale' => 'en'])
+            ->assertNotified();
+
+        $this->assertDatabaseHas('ai_executions', ['task_type' => 'recommendations', 'provider' => 'fake']);
+        $this->assertDatabaseMissing('ai_executions', ['provider' => 'openai']);
+    }
+}

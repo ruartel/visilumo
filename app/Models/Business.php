@@ -3,7 +3,10 @@
 namespace App\Models;
 
 use App\Enums\BusinessStatus;
+use App\Enums\CompetitorStatus;
+use App\Enums\OwnershipStatus;
 use App\Models\Concerns\BelongsToOrganization;
+use App\Modules\Discovery\Support\Normalizer;
 use Database\Factories\BusinessFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -18,16 +21,31 @@ class Business extends Model
     use BelongsToOrganization, HasFactory, SoftDeletes;
 
     protected $fillable = [
-        'name', 'category', 'description', 'website_url', 'phone', 'email',
-        'google_place_id', 'locale', 'status',
+        'name', 'alternative_names', 'category', 'description', 'services', 'service_areas', 'social_links',
+        'has_physical_location', 'country_code', 'website_url', 'phone', 'email', 'google_place_id', 'locale',
+        'status', 'onboarding_step', 'domain_aliases', 'scan_frequency',
     ];
 
     protected function casts(): array
     {
         return [
             'status' => BusinessStatus::class,
+            'alternative_names' => 'array',
+            'services' => 'array',
+            'service_areas' => 'array',
+            'social_links' => 'array',
+            'has_physical_location' => 'boolean',
+            'onboarding_step' => 'integer',
+            'identity_match_score' => 'integer',
+            'identity_confirmed_at' => 'datetime',
+            'field_sources' => 'array',
+            'ownership_status' => OwnershipStatus::class,
+            'ownership_verified_at' => 'datetime',
             'latest_score' => 'integer',
             'last_scanned_at' => 'datetime',
+            'domain_aliases' => 'array',
+            'next_scan_at' => 'datetime',
+            'is_demo' => 'boolean',
         ];
     }
 
@@ -65,5 +83,113 @@ class Business extends Model
     public function scans(): HasMany
     {
         return $this->hasMany(Scan::class);
+    }
+
+    /** @return HasMany<Competitor, $this> */
+    public function activeCompetitors(): HasMany
+    {
+        return $this->hasMany(Competitor::class)->where('status', CompetitorStatus::Active->value);
+    }
+
+    /** @return HasMany<BusinessDiscoveryCandidate, $this> */
+    public function discoveryCandidates(): HasMany
+    {
+        return $this->hasMany(BusinessDiscoveryCandidate::class);
+    }
+
+    /** @return HasMany<BusinessScore, $this> */
+    public function scores(): HasMany
+    {
+        return $this->hasMany(BusinessScore::class);
+    }
+
+    public function isOnboarding(): bool
+    {
+        return $this->status === BusinessStatus::Onboarding;
+    }
+
+    /** Registrable host of the website (lowercase, without "www."), or null. */
+    public function domain(): ?string
+    {
+        return Normalizer::domain($this->website_url);
+    }
+
+    /** Where a field value came from: "user" or "provider". */
+    public function fieldSource(string $field): string
+    {
+        return $this->field_sources[$field] ?? 'user';
+    }
+
+    /**
+     * Every domain that counts as "the business" in search results: the website plus aliases.
+     *
+     * @return list<string>
+     */
+    public function ownedDomains(): array
+    {
+        return array_values(array_unique(array_filter(array_merge(
+            [$this->domain()],
+            array_map(fn ($d) => Normalizer::domain((string) $d), $this->domain_aliases ?? []),
+        ))));
+    }
+
+    /** @return list<string> Official name plus alternative names. */
+    public function allNames(): array
+    {
+        return array_values(array_unique(array_filter(array_merge([$this->name], $this->alternative_names ?? []))));
+    }
+
+    /** @return HasOne<BusinessScore, $this> */
+    public function latestScore(): HasOne
+    {
+        return $this->hasOne(BusinessScore::class)->latestOfMany('computed_at');
+    }
+
+    /** @return HasMany<BusinessGoal, $this> */
+    public function goals(): HasMany
+    {
+        return $this->hasMany(BusinessGoal::class);
+    }
+
+    /** @return HasOne<BusinessPreference, $this> */
+    public function preference(): HasOne
+    {
+        return $this->hasOne(BusinessPreference::class);
+    }
+
+    /** @return HasMany<IntelligenceReport, $this> */
+    public function intelligenceReports(): HasMany
+    {
+        return $this->hasMany(IntelligenceReport::class);
+    }
+
+    /** @return HasMany<Recommendation, $this> */
+    public function recommendations(): HasMany
+    {
+        return $this->hasMany(Recommendation::class);
+    }
+
+    /** @return HasMany<Task, $this> */
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(Task::class);
+    }
+
+    /** @return HasMany<GeoQuery, $this> */
+    public function geoQueries(): HasMany
+    {
+        return $this->hasMany(GeoQuery::class);
+    }
+
+    /** @return HasMany<GeoRun, $this> */
+    public function geoRuns(): HasMany
+    {
+        return $this->hasMany(GeoRun::class);
+    }
+
+    /** @return HasMany<GeoScore, $this> */
+    public function geoScores(): HasMany
+    {
+        return $this->hasMany(GeoScore::class);
     }
 }

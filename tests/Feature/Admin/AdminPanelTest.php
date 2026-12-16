@@ -2,12 +2,15 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Filament\Pages\ScanSettings;
 use App\Filament\Resources\PlanResource\Pages\EditPlan;
 use App\Filament\Resources\ProviderSettingResource\Pages\CreateProviderSetting;
 use App\Models\Business;
 use App\Models\Plan;
 use App\Models\ProviderSetting;
 use App\Models\User;
+use App\Modules\Integrations\Support\ProviderPricing;
+use App\Modules\Settings\SystemSettings;
 use Filament\Facades\Filament;
 use Illuminate\Database\Eloquent\MassAssignmentException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -58,7 +61,7 @@ class AdminPanelTest extends TestCase
         $this->actingAs($admin);
         foreach (['/admin', '/admin/users', '/admin/organizations', '/admin/businesses', '/admin/plans',
             '/admin/plans/create', '/admin/subscriptions', '/admin/api-usage-logs', '/admin/audit-logs',
-            '/admin/provider-settings', '/admin/provider-settings/create'] as $url) {
+            '/admin/provider-settings', '/admin/provider-settings/create', '/admin/scans', '/admin/api-budgets', '/admin/scan-settings'] as $url) {
             $this->get($url)->assertOk();
         }
         $this->get('/admin/plans/'.Plan::first()->id.'/edit')->assertOk();
@@ -100,5 +103,51 @@ class AdminPanelTest extends TestCase
         $this->assertArrayNotHasKey('credentials', $setting->toArray());
 
         $this->get('/admin/provider-settings/'.$setting->id.'/edit')->assertOk()->assertDontSee('sk-test-secret-123');
+    }
+
+    public function test_regular_users_cannot_open_operations_pages(): void
+    {
+        $this->seedPlans();
+        [$owner] = $this->createTenant();
+
+        foreach (['/admin/scans', '/admin/api-budgets', '/admin/scan-settings'] as $url) {
+            $this->actingAs($owner)->get($url)->assertForbidden();
+        }
+    }
+
+    public function test_dataforseo_credentials_and_prices_are_stored_safely(): void
+    {
+        $this->actingAs($this->superAdmin());
+        Filament::setCurrentPanel('admin');
+
+        Livewire::test(CreateProviderSetting::class)
+            ->fillForm(['provider' => 'dataforseo', 'is_enabled' => false, 'new_login' => 'me@example.com', 'new_password' => 'dfs-secret-pw',
+                'unit_costs' => [['key' => 'search.query', 'value' => '2000'], ['key' => 'bad key', 'value' => '5'], ['key' => 'business.get', 'value' => '-1']]])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $setting = ProviderSetting::where('provider', 'dataforseo')->first();
+        $this->assertSame('dfs-secret-pw', $setting->credentials['password']);
+        $this->assertSame(['search.query' => 2000], $setting->options['unit_costs'], 'Invalid operations and negative prices are dropped.');
+        $this->assertSame(2000, app(ProviderPricing::class)->unitCost('dataforseo', 'search.query'));
+        $this->assertStringNotContainsString('dfs-secret-pw', (string) DB::table('provider_settings')->where('provider', 'dataforseo')->value('credentials'));
+    }
+
+    public function test_scan_settings_are_whitelisted_and_clamped(): void
+    {
+        $this->actingAs($this->superAdmin());
+        Filament::setCurrentPanel('admin');
+
+        Livewire::test(ScanSettings::class)
+            ->set('data.scoring__weights__search', 40)
+            ->set('data.retention__google_places_content_days', 30)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame(40, config('visilumo.scoring.weights.search'));
+        $settings = app(SystemSettings::class);
+        $settings->setConfigOverrides(['retention.google_places_content_days' => 365, 'credentials.dataforseo.password' => 'x']);
+        $this->assertSame(30, $settings->configOverrides()['retention.google_places_content_days'], 'Clamped to the 30-day maximum.');
+        $this->assertArrayNotHasKey('credentials.dataforseo.password', $settings->configOverrides());
     }
 }

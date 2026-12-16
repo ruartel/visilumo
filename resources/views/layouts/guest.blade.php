@@ -15,11 +15,13 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="font-sans text-gray-900 antialiased">
-        <div class="min-h-screen flex flex-col sm:justify-center items-center pt-6 sm:pt-0 bg-gray-100">
+        <div class="min-h-screen flex flex-col sm:justify-center items-center pt-6 sm:pt-0 bg-surface">
             <x-locale-switcher class="mb-4" />
             <div>
-                <a href="/">
-                    <x-application-logo class="w-20 h-20 fill-current text-gray-500" />
+                <a href="/" class="flex flex-col items-center gap-2 text-navy">
+                    <x-application-logo class="w-20 h-20" />
+                    <span class="text-2xl font-bold">{{ config('app.name') }}</span>
+                    <span class="text-sm font-medium text-gold-600">{{ __('home.tagline') }}</span>
                 </a>
             </div>
 

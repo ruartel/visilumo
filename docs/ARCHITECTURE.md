@@ -21,9 +21,17 @@ app/
     Tenancy/                OrganizationService, AccountDeletionService
     Businesses/             BusinessService + DTOs
     Billing/                EntitlementService, Payment/Invoice contracts, DTOs, fakes
-    Integrations/           AI/Search/BusinessData/WebsiteAudit contracts, DTOs, fakes,
-                            ApiCostGuard, ApiUsageRecorder, PromptGuard
-    Security/               UrlSafetyValidator (SSRF)
+    Integrations/           Provider contracts, DTOs, fakes, real drivers (Providers/), ProviderHttpClient (Http/),
+                            ApiBudgetService (Budget/), ApiCostGuard, ApiUsageRecorder, ProviderPricing, PromptGuard
+    Security/               UrlSafetyValidator, SafeHttpFetcher (SSRF-safe, DNS-pinned)
+    Discovery/              Business discovery wizard, identity matching, normalization, keyword suggestions
+    Scans/                  ScanService, ScanOrchestrator, jobs, ScanStepExecutor, steps, scope, budget, scheduler
+    WebsiteAudit/           Crawler, robots.txt, HTML analyzer, audit checks, audit scorer
+    Search/                 SearchResultMatcher (domain, aliases, local-pack name)
+    Competitors/            CompetitorDiscoveryService, RelevanceScorer
+    Evidence/               EvidenceWriter, EvidenceNormalizer, FindingsEngine
+    Scoring/                ScoreCalculator, ScoreComparator
+    Retention/              RetentionService
     Audit/                  AuditLogger
     Settings/               SystemSettings (runtime settings, cached)
   Support/                  TenantContext, Money
@@ -57,17 +65,18 @@ default plan. `NULL` = unlimited, `0` = disabled, no row = disabled. Count limit
 `consume()` with a row lock on `usage_counters` (atomic under concurrency) and `release()` for refunds.
 
 ## External providers
-Six interfaces: `AiProviderInterface`, `SearchProviderInterface`, `BusinessDataProviderInterface`,
-`WebsiteAuditProviderInterface`, `PaymentProviderInterface`, `InvoiceProviderInterface`.
-`IntegrationServiceProvider` binds each to the driver configured in `config/visilumo.php`
-(`fake` only in Phase 1; unknown drivers throw at resolution). DTOs are immutable `readonly` classes.
-See `API_PROVIDERS.md`.
+Contracts in `app/Modules/Integrations/Contracts` (business data, search, performance, website audit,
+competitor discovery, AI) and `Billing/Contracts` (payment, invoice), bound in `IntegrationServiceProvider`
+to the driver in `config/visilumo.php`. Fakes by default; unknown drivers throw; paid drivers cannot be
+resolved in tests. Real drivers go through `ProviderHttpClient` (guard → cache → rate limit → atomic
+budget reservation → retries → settle → usage log). See `API_PROVIDERS.md` and `API_COSTS.md`.
 
-## Async work (Phase 2 design)
-Scans run as queued jobs on the database queue with `tries`, exponential `backoff()`, and
-`ShouldBeUnique` keyed by business+scan type. The `scans` table enforces one active scan per
-business+type via a unique `active_lock` column (set while pending/running, nulled on finish) and
-supports deduplication via `dedup_key`. Recurring audits are dispatched by the scheduler.
+## Async work: scans
+`ScanService::start()` admits a scan in one transaction (active lock, dedup, scope, cost estimate, quota)
+and dispatches after commit. `ScanOrchestrator` builds a `Bus::chain` of one job per step, with the
+independent collection steps in a `Bus::batch`, and `FinalizeScanJob` last (also from `catch`). Every
+job runs as the scan's tenant, claims its step row atomically and never holds a DB transaction during a
+provider call. Details in `SCAN_ENGINE.md`; score in `SCORING.md`; retention in `DATA_RETENTION.md`.
 
 ## Localization
 Hebrew default (`APP_LOCALE=he`), English available. Locale: user preference → session → default.
@@ -88,3 +97,8 @@ Filament 5 panel at `/admin`, gated by `User::canAccessPanel()` (`is_super_admin
 | Integer micro-USD for API costs | LLM calls cost fractions of a cent; still integers |
 | Fakes for every provider, fail-fast on unknown driver | Zero accidental spend in dev/test |
 | Hard delete for customer deletions | Data-deletion requirements; audit trail keeps a non-PII record |
+| One job per scan step, chain + batch | Real progress, isolated failures, retries without repeating paid calls |
+| Atomic per-call budget reservations | Concurrency-safe spend caps without Redis; failed calls are not assumed free |
+| DataForSEO for search | Licensed SERP API with per-call cost in the response; cheaper than alternatives checked; no scraping |
+| Native website audit | No per-call cost; full control over SSRF protection and politeness |
+| Evidence table with availability states | "Missing" and "not collected" stay distinct; findings and score are explainable |
