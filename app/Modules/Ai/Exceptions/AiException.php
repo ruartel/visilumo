@@ -33,6 +33,6 @@ class AiException extends RuntimeException
 
     public const CODES = [
         'kill_switch', 'feature_disabled', 'route_disabled', 'provider_unavailable', 'budget_exceeded', 'cost_too_high',
-        'context_too_large', 'invalid_output', 'busy', 'insufficient_data', 'provider_error', 'quota_exceeded', 'no_scan',
+        'context_too_large', 'invalid_output', 'busy', 'insufficient_data', 'provider_error', 'quota_exceeded', 'no_scan', 'no_queries',
     ];
 }

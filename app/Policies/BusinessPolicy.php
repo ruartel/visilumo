@@ -44,4 +44,10 @@ class BusinessPolicy
     {
         return $user->hasPermissionIn($business->organization_id, Permission::RunScans);
     }
+
+    /** Starting paid AI work (reports, GEO runs, content, advisor) follows the scan permission. */
+    public function useAi(User $user, Business $business): bool
+    {
+        return $user->hasPermissionIn($business->organization_id, Permission::RunScans);
+    }
 }

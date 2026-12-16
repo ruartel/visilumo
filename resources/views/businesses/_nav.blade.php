@@ -5,6 +5,13 @@
         'search' => route('businesses.search', $business),
         'website' => route('businesses.website', $business),
         'competitors' => route('businesses.competitors.index', $business),
+        'ai' => route('businesses.ai.show', $business),
+        'geo' => route('businesses.geo.index', $business),
+        'recommendations' => route('businesses.recommendations.index', $business),
+        'plan' => route('businesses.plan.index', $business),
+        'content' => route('businesses.content.index', $business),
+        'advisor' => route('businesses.advisor.index', $business),
+        'goals' => route('businesses.goals.edit', $business),
         'history' => route('businesses.scans.index', $business),
     ];
     $isDemo = $business->is_demo || (isset($scan) && $scan && app(\App\Modules\Scans\ScanDataLabel::class)->simulated($scan));

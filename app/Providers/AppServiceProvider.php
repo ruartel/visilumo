@@ -48,6 +48,9 @@ class AppServiceProvider extends ServiceProvider
                 ->by($request->user()?->getKey() ?: $request->ip());
         });
 
+        RateLimiter::for('ai-actions', fn (Request $request) => Limit::perMinute((int) config('visilumo.rate_limits.ai_actions_per_minute', 10))
+            ->by($request->user()?->getKey() ?: $request->ip()));
+
         RateLimiter::for('webhooks', fn (Request $request) => Limit::perMinute(120)->by($request->ip()));
 
         Event::listen(Login::class, function (Login $event): void {

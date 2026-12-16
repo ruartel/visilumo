@@ -124,7 +124,7 @@ class ContentStudioService
 
     public function delete(GeneratedContent $content, User $user): void
     {
-        $this->audit->log('content.deleted', $content, ['type' => $content->content_type], organizationId: $content->organization_id, userId: $user->getKey());
+        $this->audit->log('content.deleted', $content, ['type' => $content->content_type->value], organizationId: $content->organization_id, userId: $user->getKey());
         $content->delete();
     }
 }
