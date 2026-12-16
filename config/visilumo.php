@@ -290,6 +290,15 @@ return [
         'geo' => [
             // Providers a GEO run may use, each with its own model and grounding mode (admin can edit the routes).
             'providers' => ['fake'],
+            // Model per GEO provider (must also be an enabled ai_models row for paid providers).
+            'models' => [
+                'fake' => 'fake-model-1',
+                'openai' => 'gpt-5.4-mini',
+                'anthropic' => 'claude-haiku-5-5',
+                'gemini' => 'gemini-3.1-flash-lite',
+            ],
+            // Ask grounded (web search) answers where the provider supports it; costs extra per search.
+            'web_search' => (bool) env('VISILUMO_GEO_WEB_SEARCH', true),
             'samples_per_query' => 2,
             // Minimum valid (non-branded) observations before a GEO score is shown.
             'min_observations' => 5,

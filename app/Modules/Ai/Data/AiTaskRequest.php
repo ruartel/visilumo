@@ -37,5 +37,6 @@ final readonly class AiTaskRequest
         public bool $allowReuse = true,
         public ?string $promptKey = null,
         public ?int $promptVersionId = null,
+        public ?string $sampleKey = null,
     ) {}
 }

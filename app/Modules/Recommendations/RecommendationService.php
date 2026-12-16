@@ -25,6 +25,7 @@ use App\Modules\Audit\AuditLogger;
 use App\Modules\Billing\EntitlementService;
 use App\Modules\Intelligence\Data\BusinessContext;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\App;
 
 /**
@@ -290,7 +291,7 @@ class RecommendationService
                 'availability' => $item['availability'] ?? null,
                 'scan_result_id' => $item['scan_result_id'] ?? null,
                 'scan_finding_id' => $item['scan_finding_id'] ?? null,
-                'collected_at' => isset($item['collected_at']) ? \Illuminate\Support\Carbon::parse($item['collected_at']) : null,
+                'collected_at' => isset($item['collected_at']) ? Carbon::parse($item['collected_at']) : null,
             ])->save();
         }
     }

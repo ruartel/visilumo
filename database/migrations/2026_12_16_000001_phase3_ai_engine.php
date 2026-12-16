@@ -454,6 +454,7 @@ return new class extends Migration
             $table->string('version', 16);
             $table->string('comparability_key', 64);
             $table->string('status', 24)->comment('ok|insufficient_data');
+            $table->unsignedTinyInteger('ai_visibility_score')->nullable()->comment('0-100, separate from the Digital Visibility Score');
             $table->unsignedTinyInteger('mention_rate')->nullable();
             $table->unsignedTinyInteger('recommendation_rate')->nullable();
             $table->unsignedTinyInteger('competitor_mention_rate')->nullable();

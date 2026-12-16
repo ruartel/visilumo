@@ -89,6 +89,21 @@ class AiSettings
         return array_values(array_filter((array) ($stored['providers'] ?? config('visilumo.ai.geo.providers', ['fake'])), 'is_string'));
     }
 
+    public function geoModel(string $provider): ?string
+    {
+        $stored = (array) $this->settings->get(self::GEO, []);
+        $model = ((array) ($stored['models'] ?? []))[$provider] ?? config('visilumo.ai.geo.models.'.$provider);
+
+        return is_string($model) && $model !== '' ? $model : null;
+    }
+
+    public function geoWebSearch(): bool
+    {
+        $stored = (array) $this->settings->get(self::GEO, []);
+
+        return (bool) ($stored['web_search'] ?? config('visilumo.ai.geo.web_search', true));
+    }
+
     public function geoSamplesPerQuery(): int
     {
         $stored = (array) $this->settings->get(self::GEO, []);
@@ -129,6 +144,8 @@ class AiSettings
             $this->settings->set(self::GEO, [
                 'providers' => $providers ?: ['fake'],
                 'samples_per_query' => max(1, min(5, (int) ($values['geo']['samples_per_query'] ?? 2))),
+                'web_search' => (bool) ($values['geo']['web_search'] ?? true),
+                'models' => array_filter(array_intersect_key(array_map(fn ($m) => is_string($m) ? mb_substr(trim($m), 0, 100) : null, (array) ($values['geo']['models'] ?? [])), array_flip(AiProviderRegistry::KEYS))),
             ]);
         }
     }

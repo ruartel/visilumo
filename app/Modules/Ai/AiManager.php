@@ -96,7 +96,7 @@ class AiManager
         $contextHash = hash('sha256', json_encode([$this->canonical($r->context), $untrusted, $r->plainQuestion], JSON_UNESCAPED_UNICODE));
         $dedupKey = hash('sha256', json_encode([
             $r->business?->organization_id, $r->business?->getKey(), $r->task->value, $version->getKey(),
-            $route->provider, $route->model, $route->webSearch, $contextHash, $variables['language'],
+            $route->provider, $route->model, $route->webSearch, $contextHash, $variables['language'], $r->sampleKey,
         ]));
 
         if ($r->allowReuse && ($reused = $this->reuse($r, $dedupKey, $version, $route, $contextHash)) !== null) {

@@ -12,7 +12,7 @@ class GeoScore extends Model
 
     protected $table = 'geo_scores';
 
-    protected $fillable = ['business_id', 'geo_run_id', 'version', 'comparability_key', 'status', 'mention_rate', 'recommendation_rate', 'competitor_mention_rate', 'citation_rate', 'branded_mention_rate', 'valid_observations', 'branded_observations', 'failed_observations', 'data_coverage', 'by_provider', 'by_query', 'competitors', 'computed_at'];
+    protected $fillable = ['business_id', 'geo_run_id', 'version', 'comparability_key', 'status', 'ai_visibility_score', 'mention_rate', 'recommendation_rate', 'competitor_mention_rate', 'citation_rate', 'branded_mention_rate', 'valid_observations', 'branded_observations', 'failed_observations', 'data_coverage', 'by_provider', 'by_query', 'competitors', 'computed_at'];
 
     protected function casts(): array
     {
