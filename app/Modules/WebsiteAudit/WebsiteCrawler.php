@@ -73,7 +73,7 @@ class WebsiteCrawler
         $broken = [];
         foreach ($pages as $page) {
             $crawled[$this->key($page['url'])] = true;
-            if (($page['status'] ?? 0) >= 400) {
+            if (($page['status'] ?? 0) >= 400 && ! FetchResult::inconclusive($page['status'], $page['error'] ?? null)) {
                 $broken[] = ['url' => $page['url'], 'status' => $page['status']];
             }
         }
@@ -99,7 +99,7 @@ class WebsiteCrawler
             }
             $result = $this->fetcher->get($link, 2048);
             $checked++;
-            if ($result->error === 'unsafe_url') {
+            if ($result->error === 'unsafe_url' || FetchResult::inconclusive($result->status, $result->error)) {
                 continue;
             }
             if ($result->error !== null || ($result->status ?? 0) >= 400) {

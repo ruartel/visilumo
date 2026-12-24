@@ -5,6 +5,7 @@ namespace App\Modules\WebsiteAudit;
 use App\Enums\AuditCheckStatus as S;
 use App\Enums\FindingSeverity as Sev;
 use App\Modules\Integrations\Data\AuditCheckResult;
+use App\Modules\Security\Http\FetchResult;
 
 /**
  * Deterministic website checks over crawled pages. A check that cannot be evaluated is NotCollected
@@ -32,7 +33,8 @@ class AuditCheckRunner
 
         // Technical
         $status = $home['status'] ?? null;
-        $add('http_status', 'technical', $status === null ? S::Fail : ($status < 300 ? S::Pass : S::Fail), Sev::Critical, ['status' => $status, 'error' => $home['error'] ?? null]);
+        $unknown = $home === null || FetchResult::inconclusive($status, $home['error'] ?? null);
+        $add('http_status', 'technical', $unknown ? $nc : ($status !== null && $status < 300 ? S::Pass : S::Fail), Sev::Critical, ['status' => $status, 'error' => $home['error'] ?? null]);
         $add('https', 'technical', $site['https'] === null ? $nc : ($site['https'] ? S::Pass : S::Fail), Sev::High);
         $add('ssl_valid', 'technical', $site['ssl_valid'] === null ? ($site['https'] === false ? S::NotApplicable : $nc) : ($site['ssl_valid'] ? S::Pass : S::Fail), Sev::High);
         $add('http_to_https_redirect', 'technical', $site['http_redirects_to_https'] === null ? ($site['https'] === false ? S::NotApplicable : $nc) : ($site['http_redirects_to_https'] ? S::Pass : S::Warn), Sev::Medium);
