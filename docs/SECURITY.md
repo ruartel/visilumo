@@ -30,14 +30,17 @@ and other special-purpose IPv6 ranges. A host with any non-public record is refu
 - **DNS rebinding:** the connection is pinned to the validated IPs (`CURLOPT_RESOLVE`), so the IP
   that was checked is the IP that is connected to.
 - **Redirects** are followed manually (max 5); every hop is re-validated and re-pinned.
-- http/https only (`CURLOPT_PROTOCOLS`), ports 80/443, environment proxies ignored.
+- http/https only (Guzzle `protocols`), ports 80/443, environment proxies ignored.
 - Timeouts (connect 5 s, total 10 s per request, 120 s per audit), response size cap (2 MB,
-  `CURLOPT_MAXFILESIZE` + streamed check) and a decompressed-size cap (5 MB, zip bombs).
+  progress callback) and a decompressed-size cap (5 MB, zip bombs, `CappedSink`). A body over a cap is
+  cut off, not treated as a failure. Never use Guzzle's `stream` option here: its PHP stream handler
+  cannot pin the connection.
 - Only GET requests. No forms are submitted, no JavaScript is executed (HTML is parsed with
   DOMDocument and `LIBXML_NONET`), no login or CAPTCHA is attempted.
 - The crawler identifies itself (`VisilumoBot/1.0 (+https://visilumo.com/bot)`), reads robots.txt
   first, stays on the site's own host, honours Disallow rules and stops if the homepage is disallowed.
-- Errors are reduced to short codes (`unsafe_url`, `timeout`, `too_large`, `ssl_error`, …).
+- Errors are reduced to short codes (`unsafe_url`, `timeout`, `ssl_error`, `client_error`, …). `client_error` (our own
+  client failed; it is reported) and 401/403/429 answers leave "homepage loads" as not collected.
 
 Google search result pages are never fetched or scraped; search data comes only from a licensed API.
 
