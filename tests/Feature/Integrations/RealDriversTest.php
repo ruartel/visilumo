@@ -204,6 +204,31 @@ class RealDriversTest extends TestCase
         $this->assertSame(0, ProviderRequest::whereNotNull('response')->count(), 'Places responses are not cached (terms).');
     }
 
+    public function test_google_error_reason_is_kept_but_the_rest_of_the_body_is_dropped(): void
+    {
+        $error = fn (string $reason) => Http::response(['error' => [
+            'code' => 403, 'message' => 'secret detail about key test-places-key', 'status' => 'PERMISSION_DENIED',
+            'details' => [['@type' => 'type.googleapis.com/google.rpc.ErrorInfo', 'reason' => $reason, 'domain' => 'googleapis.com']],
+        ]], 403);
+        Http::fake(['places.googleapis.com/*' => Http::sequence()->pushResponse($error('API_KEY_SERVICE_BLOCKED'))->pushResponse($error('secret detail'))->push('<html>', 403)]);
+
+        $codes = [];
+        foreach (range(1, 3) as $ignored) {
+            try {
+                app(GooglePlacesBusinessDataProvider::class)->findBusinesses(new BusinessLookup('x', 'y'));
+                $this->fail('Expected a provider failure.');
+            } catch (ProviderRequestFailed $e) {
+                $this->assertSame('http_403', $e->errorCode);
+                $this->assertStringNotContainsString('secret', $e->getMessage());
+                $codes[] = $e->detailedCode();
+            }
+        }
+
+        $this->assertSame(['http_403:API_KEY_SERVICE_BLOCKED', 'http_403', 'http_403'], $codes);
+        $this->assertSame($codes, ApiUsageLog::query()->orderBy('id')->pluck('error')->all());
+        $this->assertSame($codes, ProviderRequest::query()->orderBy('id')->pluck('error_code')->all());
+    }
+
     public function test_google_places_rejects_malformed_place_ids_without_calling_the_api(): void
     {
         Http::fake();

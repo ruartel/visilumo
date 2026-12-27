@@ -118,8 +118,8 @@ class ScanStepExecutor
             }
             $step->forceFill(['status' => ScanStepStatus::Failed, 'reason' => 'provider_unavailable', 'error' => class_basename($e)]);
         } catch (ProviderRequestFailed $e) {
-            Log::warning('Scan step provider failure', ['scan_id' => $scan->getKey(), 'step' => $key->value, 'provider' => $e->provider, 'code' => $e->errorCode]);
-            $step->forceFill(['status' => ScanStepStatus::Failed, 'reason' => 'provider_error', 'error' => mb_substr($e->errorCode, 0, 64)]);
+            Log::warning('Scan step provider failure', ['scan_id' => $scan->getKey(), 'step' => $key->value, 'provider' => $e->provider, 'code' => $e->detailedCode()]);
+            $step->forceFill(['status' => ScanStepStatus::Failed, 'reason' => 'provider_error', 'error' => mb_substr($e->detailedCode(), 0, 64)]);
         } catch (Throwable $e) {
             report($e);
             Log::warning('Scan step failed', ['scan_id' => $scan->getKey(), 'step' => $key->value, 'exception' => $e::class]);

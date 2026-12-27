@@ -189,7 +189,10 @@
                             </div>
                         </li>
                     @empty
-                        <li class="text-sm text-gray-500">{{ __('onboarding.discovery.none') }}</li>
+                        {{-- A failed search is not "no listings found". --}}
+                        @unless ($discoveryError)
+                            <li class="text-sm text-gray-500">{{ __('onboarding.discovery.none') }}</li>
+                        @endunless
                     @endforelse
                 </ul>
                 <p class="mt-4 text-xs text-gray-500">{{ __('onboarding.discovery.ownership_note') }}</p>
