@@ -31,7 +31,8 @@ Order for every paid call: `ApiCostGuard` (kill switch, `VISILUMO_PAID_APIS_ENAB
 → response cache (only providers whose terms allow it) → rate limiter → atomic budget reservation
 (`ApiBudgetService`) → request with timeouts → retries with exponential backoff (+ `Retry-After`) on
 connection errors, 429 and 5xx only → settle actual cost → usage log. Errors are short codes
-(`http_403`, `rate_limited`, `invalid_response`, `task_status_40501`, …).
+(`http_403`, `rate_limited`, `invalid_response`, `task_status_40501`, …). Known Google setup errors keep their reason
+(`http_403:API_KEY_SERVICE_BLOCKED`, see `GoogleErrorReason`); `/admin` → API usage & costs explains each one.
 
 ## Google Places (New)
 - `POST https://places.googleapis.com/v1/places:searchText` (`textQuery`, `languageCode`, `regionCode`, `pageSize`)

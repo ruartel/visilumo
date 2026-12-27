@@ -12,6 +12,11 @@ use App\Models\BusinessDiscoveryCandidate;
 use App\Models\Plan;
 use App\Models\Scan;
 use App\Models\ScanFinding;
+use App\Modules\Integrations\Contracts\BusinessDataProviderInterface;
+use App\Modules\Integrations\Exceptions\ProviderNotConfigured;
+use App\Modules\Integrations\Exceptions\ProviderRequestFailed;
+use App\Modules\Integrations\Exceptions\TransientProviderError;
+use App\Modules\Integrations\Support\GoogleErrorReason;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -284,6 +289,30 @@ class OnboardingWizardTest extends TestCase
         $this->wizard($owner, $org, ['business' => $business])
             ->call('discover')->assertSet('discoveryError', null)
             ->call('discover')->assertSet('discoveryError', __('onboarding.discovery.rate_limited'));
+    }
+
+    public function test_provider_failure_during_listing_search_shows_a_friendly_message(): void
+    {
+        [$owner, $org] = $this->createTenant(Plan::PRO);
+        $business = $this->makeBusiness($org, $owner, linkListing: false);
+        $failures = [
+            new ProviderRequestFailed('google_places', 'http_403', 403, GoogleErrorReason::KeyIpBlocked),
+            ProviderNotConfigured::missingCredentials('google_places'),
+            new TransientProviderError('google_places: http_503'),
+        ];
+
+        foreach ($failures as $failure) {
+            $this->mock(BusinessDataProviderInterface::class)->shouldReceive('findBusinesses')->andThrow($failure);
+
+            $this->wizard($owner, $org, ['business' => $business, 'startStep' => 2])
+                ->call('discover')
+                ->assertOk()
+                ->assertSet('discoveryError', __('onboarding.discovery.unavailable'))
+                ->assertSee(__('onboarding.discovery.search_again'))
+                ->assertDontSee(__('onboarding.discovery.none'))
+                ->assertDontSee('google_places')
+                ->call('continueWithoutListing')->assertSet('step', 3);
+        }
     }
 
     public function test_discovery_usage_is_attributed_to_the_organization(): void

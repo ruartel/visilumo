@@ -9,6 +9,7 @@ use App\Modules\Integrations\Exceptions\ProviderRequestFailed;
 use App\Modules\Integrations\Exceptions\TransientProviderError;
 use App\Modules\Integrations\Support\ApiCostGuard;
 use App\Modules\Integrations\Support\ApiUsageRecorder;
+use App\Modules\Integrations\Support\GoogleErrorReason;
 use App\Modules\Integrations\Support\ProviderPricing;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -28,7 +29,7 @@ use Throwable;
  *  6. settles the reservation and records usage (cost, duration, status) without any secret or raw body.
  *
  * Errors are reduced to short codes (http_403, invalid_response, timeout): provider bodies can echo
- * request data and must never reach logs or customers.
+ * request data and must never reach logs or customers. The only addition is an allowlisted GoogleErrorReason.
  */
 class ProviderHttpClient
 {
@@ -100,10 +101,10 @@ class ProviderHttpClient
             }
 
             if (! $response->successful()) {
-                $errorCode = 'http_'.$response->status();
-                $this->settleAndRecord($call, $reservation, false, null, $response->status(), $duration, $errorCode);
+                $failure = new ProviderRequestFailed($call->provider, 'http_'.$response->status(), $response->status(), GoogleErrorReason::fromResponse($response));
+                $this->settleAndRecord($call, $reservation, false, null, $response->status(), $duration, $failure->detailedCode());
 
-                throw new ProviderRequestFailed($call->provider, $errorCode, $response->status());
+                throw $failure;
             }
 
             try {

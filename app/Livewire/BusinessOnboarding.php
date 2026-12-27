@@ -15,12 +15,16 @@ use App\Modules\Discovery\IdentityMatcher;
 use App\Modules\Discovery\KeywordSuggester;
 use App\Modules\Discovery\OnboardingService;
 use App\Modules\Discovery\Support\Normalizer;
+use App\Modules\Integrations\Exceptions\ProviderNotConfigured;
+use App\Modules\Integrations\Exceptions\ProviderRequestFailed;
+use App\Modules\Integrations\Exceptions\TransientProviderError;
 use App\Modules\Scans\Exceptions\ScanAlreadyRunning;
 use App\Modules\Scans\Exceptions\ScanBudgetUnavailable;
 use App\Rules\SafeExternalUrl;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -152,6 +156,10 @@ class BusinessOnboarding extends Component
             $discovery->discover($business);
         } catch (DiscoveryUnavailable $e) {
             $this->discoveryError = $e->getMessage();
+        } catch (ProviderNotConfigured|ProviderRequestFailed|TransientProviderError $e) {
+            // The exact cause is for the super admin (log, API usage screen); the customer can continue without a listing.
+            Log::warning('Listing search failed', ['business_id' => $business->getKey(), 'error' => $e->getMessage()]);
+            $this->discoveryError = DiscoveryUnavailable::blocked()->getMessage();
         }
 
         $this->discovered = true;

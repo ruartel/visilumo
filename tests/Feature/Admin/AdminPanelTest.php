@@ -9,6 +9,8 @@ use App\Models\Business;
 use App\Models\Plan;
 use App\Models\ProviderSetting;
 use App\Models\User;
+use App\Modules\Integrations\Support\ApiUsageRecorder;
+use App\Modules\Integrations\Support\GoogleErrorReason;
 use App\Modules\Integrations\Support\ProviderPricing;
 use App\Modules\Settings\SystemSettings;
 use Filament\Facades\Filament;
@@ -67,6 +69,17 @@ class AdminPanelTest extends TestCase
         $this->get('/admin/plans/'.Plan::first()->id.'/edit')->assertOk();
         $this->get('/admin/organizations/'.$org->id.'/edit')->assertOk();
         $this->get('/admin/businesses/'.Business::first()->id)->assertOk();
+    }
+
+    public function test_api_usage_screen_explains_known_google_errors(): void
+    {
+        $admin = User::factory()->create();
+        $admin->forceFill(['is_super_admin' => true])->save();
+        app(ApiUsageRecorder::class)->record('google_places', 'business.find', ['success' => false, 'http_status' => 403, 'error' => 'http_403:API_KEY_HTTP_REFERRER_BLOCKED']);
+
+        $this->actingAs($admin)->get('/admin/api-usage-logs')->assertOk()
+            ->assertSee('http_403:API_KEY_HTTP_REFERRER_BLOCKED')
+            ->assertSee(GoogleErrorReason::KeyReferrerBlocked->hint());
     }
 
     public function test_super_admin_can_change_plan_price_and_limits(): void
