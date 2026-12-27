@@ -13,6 +13,7 @@ use App\Modules\Discovery\Support\Normalizer;
 use App\Modules\Integrations\Contracts\CompetitorDiscoveryProviderInterface;
 use App\Modules\Integrations\Data\CompetitorDiscoveryRequest;
 use App\Modules\Integrations\Exceptions\ApiCallBlocked;
+use App\Modules\Integrations\Exceptions\ProviderNotConfigured;
 use App\Modules\Integrations\Exceptions\ProviderRequestFailed;
 
 /**
@@ -46,7 +47,7 @@ class CompetitorDiscoveryService
             foreach ($this->fromListings($business) as $candidate) {
                 $this->merge($candidates, $candidate);
             }
-        } catch (ProviderRequestFailed|ApiCallBlocked $e) {
+        } catch (ProviderRequestFailed|ApiCallBlocked|ProviderNotConfigured $e) {
             $listingError = $e instanceof ProviderRequestFailed ? $e->errorCode : 'api_blocked';
         }
 

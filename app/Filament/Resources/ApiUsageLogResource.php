@@ -5,7 +5,7 @@ namespace App\Filament\Resources;
 use App\Filament\Concerns\SuperAdminAuthorization;
 use App\Filament\Resources\ApiUsageLogResource\Pages;
 use App\Models\ApiUsageLog;
-use App\Modules\Integrations\Support\GoogleErrorReason;
+use App\Modules\Ai\Support\AiErrorHint;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
@@ -51,7 +51,7 @@ class ApiUsageLogResource extends Resource
                     ->summarize(Sum::make()->formatStateUsing($usd)),
                 IconColumn::make('success')->boolean(),
                 TextColumn::make('error')->placeholder('—')->wrap()
-                    ->description(fn (ApiUsageLog $record) => GoogleErrorReason::fromStoredError($record->error)?->hint()),
+                    ->description(fn (ApiUsageLog $record) => AiErrorHint::for($record->error)),
                 IconColumn::make('cached')->boolean(),
             ])
             ->filters([

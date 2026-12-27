@@ -5,6 +5,7 @@ namespace App\Filament\Resources;
 use App\Filament\Concerns\SuperAdminAuthorization;
 use App\Filament\Resources\Ai\ListAiExecutions;
 use App\Models\AiExecution;
+use App\Modules\Ai\Support\AiErrorHint;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
@@ -48,7 +49,8 @@ class AiExecutionResource extends Resource
             TextColumn::make('status')->badge()->color(fn ($state) => match ($state) {
                 'succeeded' => 'success', 'reused' => 'info', 'running' => 'warning', default => 'danger'
             }),
-            TextColumn::make('error_code')->placeholder('—'),
+            TextColumn::make('error_code')->placeholder('—')->wrap()
+                ->description(fn (AiExecution $record) => AiErrorHint::for($record->error_code)),
             TextColumn::make('input_tokens')->numeric(),
             TextColumn::make('output_tokens')->numeric(),
             TextColumn::make('cost_micros')->label('Cost (USD)')->formatStateUsing($usd)->summarize(Sum::make()->formatStateUsing($usd)),

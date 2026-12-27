@@ -24,4 +24,10 @@ final readonly class AiResponse
         public ?string $finishReason = null,
         public bool $webGrounded = false,
     ) {}
+
+    /** The provider stopped at the output-token limit (OpenAI, Anthropic, Gemini values). */
+    public function truncated(): bool
+    {
+        return in_array($this->finishReason, ['incomplete', 'max_tokens', 'MAX_TOKENS'], true);
+    }
 }

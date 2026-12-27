@@ -13,6 +13,8 @@ final readonly class AiRequest
      * @param  string|null  $taskInstruction  Trusted task text (rendered prompt user template) placed before the data blocks.
      * @param  array<string, mixed>|null  $responseSchema  JSON schema of the expected output (structured output).
      *                                                     NULL = free text (GEO answers).
+     * @param  string|null  $sampleKey  Tells deliberate repeats of the same request apart (GEO samples), so one is not
+     *                                  refused as a duplicate while another is in flight.
      */
     public function __construct(
         public string $purpose,
@@ -31,6 +33,7 @@ final readonly class AiRequest
         public ?string $plainQuestion = null,
         public ?string $taskInstruction = null,
         public int $estimatedCostMicros = 0,
+        public ?string $sampleKey = null,
     ) {}
 
     /** GEO queries are sent as a plain question, exactly as a consumer would type it (no data blocks). */

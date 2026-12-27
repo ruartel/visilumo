@@ -2,6 +2,7 @@
 
 namespace App\Modules\Integrations\Support;
 
+use App\Modules\Integrations\Contracts\ProviderErrorReason;
 use Illuminate\Http\Client\Response;
 
 /**
@@ -9,7 +10,7 @@ use Illuminate\Http\Client\Response;
  * Values: https://github.com/googleapis/googleapis/blob/master/google/api/error_reason.proto (checked 2026-12-27).
  * Only these known codes are kept; the rest of the error body is dropped because it can echo request data.
  */
-enum GoogleErrorReason: string
+enum GoogleErrorReason: string implements ProviderErrorReason
 {
     case ServiceDisabled = 'SERVICE_DISABLED';
     case BillingDisabled = 'BILLING_DISABLED';
@@ -40,13 +41,12 @@ enum GoogleErrorReason: string
         return null;
     }
 
-    /** Reads the reason back from a stored error such as "http_403:SERVICE_DISABLED". */
-    public static function fromStoredError(?string $error): ?self
+    /** Quota errors (429) can clear on their own; the other reasons are 4xx responses that are never retried anyway. */
+    public function isRetryable(): bool
     {
-        return self::tryFrom((string) str($error ?? '')->after(':'));
+        return $this === self::QuotaExceeded;
     }
 
-    /** What the super admin should do (the admin panel is English only). */
     public function hint(): string
     {
         return match ($this) {

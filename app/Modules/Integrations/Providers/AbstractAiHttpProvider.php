@@ -60,7 +60,7 @@ abstract class AbstractAiHttpProvider implements AiProviderInterface
             provider: $this->key(),
             operation: 'ai.generate',
             // Fingerprint is a hash only: prompts may contain customer data and are never stored.
-            fingerprint: ['model' => $model, 'payload_sha256' => hash('sha256', json_encode($payload))],
+            fingerprint: ['model' => $model, 'payload_sha256' => hash('sha256', json_encode($payload))] + ($request->sampleKey === null ? [] : ['sample' => $request->sampleKey]),
             requestType: $request->purpose,
             estimateMicros: $request->estimatedCostMicros,
             timeoutSeconds: $request->timeoutSeconds,
