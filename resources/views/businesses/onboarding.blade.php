@@ -5,6 +5,6 @@
     </x-slot>
 
     <div class="max-w-4xl mx-auto sm:px-6 lg:px-8 px-4">
-        <livewire:business-onboarding :business="$business" />
+        <livewire:business-onboarding :business="$business" :start-step="$step" />
     </div>
 </x-app-layout>

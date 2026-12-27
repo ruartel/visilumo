@@ -14,6 +14,15 @@
                     <p class="mt-1 font-medium text-gray-800">{{ $finding->title() }}</p>
                     <p class="text-sm text-gray-600">{{ $finding->description() }}</p>
                     <p class="mt-1 text-sm text-navy"><span class="font-medium">{{ __('findings.action') }}:</span> {{ $finding->action() }}</p>
+                    @if ($missing = $finding->missingFields())
+                        <p class="mt-1 text-sm text-red-700"><span class="font-medium">{{ __('findings.missing') }}:</span> {{ implode(', ', $missing) }}</p>
+                    @endif
+                    @includeWhen($finding->steps() !== [], 'businesses._finding_help')
+                    @if ($finding->fixUrl() && auth()->user()->can('update', $business))
+                        <a href="{{ $finding->fixUrl() }}" class="mt-1 inline-block text-sm font-semibold text-navy-600 hover:underline">{{ __('findings.fix_here') }}</a>
+                    @elseif ($finding->detailsUrl())
+                        <a href="{{ $finding->detailsUrl() }}" class="mt-1 inline-block text-sm text-navy-600 hover:underline">{{ __('scans.see_details') }}</a>
+                    @endif
                     @if ($finding->evidence)
                         <details class="mt-1 text-xs text-gray-500">
                             <summary class="cursor-pointer">{{ __('findings.evidence') }}</summary>

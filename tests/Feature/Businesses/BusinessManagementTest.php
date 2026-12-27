@@ -114,6 +114,23 @@ class BusinessManagementTest extends TestCase
         $this->assertSame('paused', $business->status->value);
     }
 
+    public function test_services_are_edited_as_a_list_and_kept_when_the_field_is_not_sent(): void
+    {
+        [$owner, $org] = $this->createTenant(Plan::BUSINESS);
+        $business = Business::factory()->for($org)->create();
+        $url = "/businesses/{$business->id}";
+
+        $this->actingAs($owner)->put($url, $this->payload(['services' => 'תספורת, צבע , תספורת']))->assertSessionHasNoErrors();
+        $this->assertSame(['תספורת', 'צבע'], $business->fresh()->services);
+        $this->get("{$url}/edit")->assertOk()->assertSee('תספורת, צבע');
+
+        $this->put($url, $this->payload());
+        $this->assertSame(['תספורת', 'צבע'], $business->fresh()->services);
+
+        $this->put($url, $this->payload(['services' => '']));
+        $this->assertNull($business->fresh()->services);
+    }
+
     public function test_deleting_business_removes_all_related_data(): void
     {
         [$owner, $org] = $this->createTenant(Plan::BUSINESS);

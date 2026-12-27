@@ -93,7 +93,7 @@ class BusinessOnboarding extends Component
 
     public ?string $errorMessage = null;
 
-    public function mount(?Business $business = null): void
+    public function mount(?Business $business = null, ?int $startStep = null): void
     {
         $this->social_links = array_fill_keys(self::SOCIAL_PLATFORMS, '');
         $this->locale = app()->getLocale();
@@ -108,7 +108,7 @@ class BusinessOnboarding extends Component
         $this->businessId = $business->getKey();
         $this->fillFromBusiness($business);
         $this->maxStep = $business->onboarding_step ?? 5;
-        $this->step = $this->maxStep;
+        $this->step = $startStep === null ? $this->maxStep : max(1, min($this->maxStep, $startStep));
         $this->prepareStep($business);
     }
 

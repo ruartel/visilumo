@@ -11,6 +11,7 @@ use App\Models\Business;
 use App\Models\BusinessDiscoveryCandidate;
 use App\Models\Plan;
 use App\Models\Scan;
+use App\Models\ScanFinding;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -182,6 +183,64 @@ class OnboardingWizardTest extends TestCase
             ->assertSet('errorMessage', fn ($m) => is_string($m) && $m !== '');
 
         $this->assertSame(0, $business->keywords()->withoutGlobalScopes()->count());
+    }
+
+    public function test_listing_can_be_linked_after_setup_from_the_business_page_and_the_finding(): void
+    {
+        [$owner, $org] = $this->createTenant(Plan::PRO);
+        $viewer = $this->addMember($org, OrganizationRole::Viewer);
+        $business = $this->makeBusiness($org, $owner, linkListing: false);
+        $this->actingAs($owner)->post(route('businesses.scans.store', $business))->assertSessionHasNoErrors();
+        $link = route('businesses.onboarding.edit', [$business, 'step' => 2]);
+
+        $this->actingAs($owner)->get(route('businesses.show', $business))->assertOk()
+            ->assertSee(__('onboarding.link_listing'))->assertSee(__('findings.fix_here'))->assertSee($link, false);
+        $this->actingAs($viewer)->get(route('businesses.show', $business))->assertOk()->assertDontSee($link, false);
+        $this->actingAs($viewer)->get($link)->assertForbidden();
+        $this->actingAs($owner)->get($link)->assertOk()->assertSee(__('onboarding.discovery.search'));
+
+        $wizard = $this->wizard($owner, $org, ['business' => $business, 'startStep' => 2])->assertSet('step', 2)->call('discover');
+        $candidate = BusinessDiscoveryCandidate::withoutGlobalScopes()->where('business_id', $business->id)->orderByDesc('confidence')->first();
+        $wizard->call('selectCandidate', $candidate->id)->assertSet('step', 3);
+
+        $business->refresh();
+        $this->assertSame($candidate->provider_id, $business->identity_provider_id);
+        $this->assertSame(BusinessStatus::Active, $business->status);
+    }
+
+    public function test_edit_screen_offers_listing_search_and_findings_explain_the_fix(): void
+    {
+        [$owner, $org] = $this->createTenant(Plan::PRO);
+        $viewer = $this->addMember($org, OrganizationRole::Viewer);
+        $business = $this->makeBusiness($org, $owner, linkListing: false);
+        $business->forceFill(['description' => 'מרפאה משפחתית'])->save();
+        $this->actingAs($owner)->post(route('businesses.scans.store', $business))->assertSessionHasNoErrors();
+        $link = route('businesses.onboarding.edit', [$business, 'step' => 2]);
+
+        $this->get(route('businesses.edit', $business))->assertOk()
+            ->assertSee(__('onboarding.discovery.search'))->assertSee($link, false)
+            ->assertSee(ScanFinding::GOOGLE_ADD_LISTING_URL, false)->assertSee('name="services"', false);
+
+        $finding = fn (string $rule) => ScanFinding::withoutGlobalScopes()->where('business_id', $business->id)->where('rule', $rule)->sole();
+        $this->assertSame([__('onboarding.fields.services')], $finding('business_profile_incomplete')->missingFields());
+        $this->assertCount(4, $finding('no_listing_linked')->steps());
+
+        $this->get(route('businesses.show', $business))->assertOk()
+            ->assertSee(__('findings.how_to_fix'))->assertSee($finding('no_listing_linked')->steps()[0])
+            ->assertSee(ScanFinding::GOOGLE_ADD_LISTING_URL, false);
+        $this->actingAs($viewer)->get(route('businesses.show', $business))->assertOk()
+            ->assertSee(__('findings.how_to_fix'))->assertDontSee($link, false);
+        $this->actingAs($viewer)->get(route('businesses.edit', $business))->assertForbidden();
+    }
+
+    public function test_requested_step_cannot_skip_ahead_of_unfinished_setup(): void
+    {
+        [$owner, $org] = $this->createTenant(Plan::PRO);
+        $business = $this->makeBusiness($org, $owner, linkListing: false);
+        $business->forceFill(['status' => BusinessStatus::Onboarding, 'onboarding_step' => 2])->save();
+
+        $this->wizard($owner, $org, ['business' => $business, 'startStep' => 5])->assertSet('step', 2);
+        $this->wizard($owner, $org, ['business' => $business, 'startStep' => 1])->assertSet('step', 1);
     }
 
     public function test_viewer_cannot_open_or_use_the_wizard(): void

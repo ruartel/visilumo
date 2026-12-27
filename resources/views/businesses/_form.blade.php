@@ -73,4 +73,9 @@
         <textarea id="description" name="description" rows="3" maxlength="2000" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-navy-500 focus:ring-navy-500">{{ old('description', $b?->description) }}</textarea>
         <x-input-error class="mt-2" :messages="$errors->get('description')" />
     </div>
+    <div class="sm:col-span-2">
+        <x-input-label for="services" :value="__('onboarding.fields.services')" />
+        <x-text-input id="services" name="services" class="mt-1 block w-full" :value="old('services', implode(', ', $b?->services ?? []))" maxlength="1000" :placeholder="__('onboarding.comma_separated')" />
+        <x-input-error class="mt-2" :messages="$errors->get('services')" />
+    </div>
 </div>

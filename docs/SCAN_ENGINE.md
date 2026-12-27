@@ -25,7 +25,7 @@ pending → queued → running → completed | partially_completed | failed | ca
 ```
 - **Start** (`ScanService::start`, one DB transaction, no external calls):
   1. Refuse if `scans.active_lock = business:{id}` exists (unique column = one active scan per business).
-  2. Return today's identical finished scan instead of starting a new one (`dedup_key` of type + inputs).
+  2. Return today's identical finished scan instead of starting a new one (`dedup_key` of type + inputs + profile details).
   3. Resolve scope, estimate cost (`ProviderPricing`), check kill switch and budgets (`ScanBudget::assertCanStart`).
   4. Consume quota, create the scan and its `scan_steps` rows.
   5. After commit, `ScanOrchestrator::dispatch()`.

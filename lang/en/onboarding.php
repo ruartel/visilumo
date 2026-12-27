@@ -107,4 +107,8 @@ return [
     'listing' => 'Business listing',
     'listing_linked' => 'Linked (match :score%)',
     'listing_not_linked' => 'Not linked',
+    'link_listing' => 'Link a listing',
+    'change_listing' => 'Change listing',
+    'google_listing' => 'Google business listing',
+    'listing_help' => 'Linking lets us compare your details with the listing and show ratings and reviews. It changes nothing on Google. Save your changes in the form before you go to the search.',
 ];
