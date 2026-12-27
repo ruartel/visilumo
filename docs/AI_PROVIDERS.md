@@ -44,7 +44,14 @@ Prices verified on 2026-12-16 from the official pricing pages (USD per 1M tokens
 | anthropic | claude-sonnet-5-5 | 2.00 / 0.10 / 10.00 | $10 per 1,000 searches |
 | openai | gpt-5.4-nano | 0.20 / 0.02 / 1.25 | $10 per 1,000 calls + search content tokens |
 | openai | gpt-5.4-mini | 0.75 / 0.075 / 4.50 | $10 per 1,000 calls + search content tokens |
+| openai | gpt-6.3-astra (verified 2026-12-27) | 8.00 / 0.40 / 40.00 up to 272K input tokens | $10 per 1,000 calls + search content tokens |
 | gemini | gemini-3.1-flash-lite | 0.25 / — / 1.50 | Grounding: 5,000 prompts/month free, then $14 per 1,000 |
 | gemini | gemini-3.6-flash | 0.75 / — / 3.75 (until 2026-12-31, then 1.50 / 7.50) | as above |
+
+`gpt-6.3-astra` is a reasoning model (default effort `medium`). Reasoning tokens are billed as output and count
+against `max_output_tokens`; OpenAI suggests reserving about 25,000 tokens to start with. The default routes (600–3,500 output
+tokens) and the default cap of $0.05 per call (1,250 of its output tokens) are too low for it: raise both on the
+route before using it, and check the AI budgets. Its cache writes ($10.00 per 1M tokens) are not counted by `AiCostEstimator`, so
+recorded costs can be slightly below the invoice.
 
 Prices change; they are data in `ai_models` and must be re-verified before enabling a model.

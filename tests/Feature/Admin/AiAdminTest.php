@@ -58,6 +58,7 @@ class AiAdminTest extends TestCase
 
         $this->assertDatabaseHas('ai_models', ['provider' => 'anthropic', 'model' => 'claude-haiku-5-5', 'is_enabled' => false, 'input_micros_per_mtok' => 100_000, 'output_micros_per_mtok' => 500_000]);
         $this->assertDatabaseHas('ai_models', ['provider' => 'openai', 'model' => 'gpt-5.4-mini', 'is_enabled' => false]);
+        $this->assertDatabaseHas('ai_models', ['provider' => 'openai', 'model' => 'gpt-6.3-astra', 'is_enabled' => false, 'input_micros_per_mtok' => 8_000_000, 'cached_input_micros_per_mtok' => 400_000, 'output_micros_per_mtok' => 40_000_000, 'prices_checked_at' => '2026-12-27']);
         $this->assertDatabaseMissing('ai_models', ['provider' => 'openai', 'is_enabled' => true]);
         $this->assertDatabaseMissing('ai_task_routes', ['provider' => 'openai']);
         $this->assertSame(0, AiModel::query()->where('provider', '!=', 'fake')->whereNull('prices_checked_at')->count());
@@ -157,6 +158,7 @@ class AiAdminTest extends TestCase
             ->assertSchemaComponentExists('model', checkComponentUsing: fn (Select $field): bool => $field->getOptions() === [
                 'gpt-5.4-mini' => 'gpt-5.4-mini (disabled)',
                 'gpt-5.4-nano' => 'gpt-5.4-nano',
+                'gpt-6.3-astra' => 'gpt-6.3-astra (disabled)',
             ])
             ->set('mountedActions.0.data.model', 'gpt-5.4-mini')
             ->callMountedTableAction()
@@ -237,6 +239,7 @@ class AiAdminTest extends TestCase
             ->assertSchemaComponentExists('model_openai', 'form', fn (Select $field): bool => $field->getOptions() === [
                 'gpt-5.4-mini' => 'gpt-5.4-mini (disabled)',
                 'gpt-5.4-nano' => 'gpt-5.4-nano (disabled)',
+                'gpt-6.3-astra' => 'gpt-6.3-astra (disabled)',
             ])
             ->set('data.kill_switch', true)
             ->call('save')
