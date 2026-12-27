@@ -32,7 +32,7 @@ class FindingsEngine
 
         // Listing / profile
         $listing = $this->facts->get('listing.found');
-        if (! $business->identity_provider_id) {
+        if (! $business->linkedListingId()) {
             $add('no_listing_linked', 'profile', S::High, E::Low);
         } elseif ($listing && $listing->availability === A::Missing) {
             $add('listing_not_found', 'profile', S::High, E::Medium, metrics: ['listing.found']);

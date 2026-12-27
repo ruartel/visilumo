@@ -23,11 +23,13 @@ use Illuminate\Support\Facades\Cache;
  */
 class FakeBusinessDataProvider implements BusinessDataProviderInterface
 {
+    public const KEY = 'fake_business_data';
+
     public function __construct(private readonly ApiUsageRecorder $usage) {}
 
     public function key(): string
     {
-        return 'fake_business_data';
+        return self::KEY;
     }
 
     public function findBusinesses(BusinessLookup $lookup): array

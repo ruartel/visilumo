@@ -37,10 +37,10 @@
                         </dd></div>
                     <div><dt class="text-gray-500">{{ __('businesses.fields.phone') }}</dt><dd dir="ltr" class="text-start">{{ $business->phone ?? '—' }}</dd></div>
                     <div><dt class="text-gray-500">{{ __('onboarding.listing') }}</dt>
-                        <dd>@if ($business->identity_provider_id){{ __('onboarding.listing_linked', ['score' => $business->identity_match_score]) }} · {{ $business->ownership_status->label() }}@else{{ __('onboarding.listing_not_linked') }}@endif
+                        <dd>@if ($business->linkedListingId()){{ __('onboarding.listing_linked', ['score' => $business->identity_match_score]) }} · {{ $business->ownership_status->label() }}@else{{ __('onboarding.listing_not_linked') }}@endif
                             @can('update', $business)
                                 @unless ($business->isOnboarding())
-                                    <a href="{{ route('businesses.onboarding.edit', [$business, 'step' => 2]) }}" class="ms-2 font-medium text-navy-600 hover:underline">{{ $business->identity_provider_id ? __('onboarding.change_listing') : __('onboarding.link_listing') }}</a>
+                                    <a href="{{ route('businesses.onboarding.edit', [$business, 'step' => 2]) }}" class="ms-2 font-medium text-navy-600 hover:underline">{{ $business->linkedListingId() ? __('onboarding.change_listing') : __('onboarding.link_listing') }}</a>
                                 @endunless
                             @endcan
                         </dd></div>

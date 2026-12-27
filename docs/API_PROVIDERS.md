@@ -35,8 +35,12 @@ connection errors, 429 and 5xx only → settle actual cost → usage log. Errors
 (`http_403:API_KEY_SERVICE_BLOCKED`, see `GoogleErrorReason`); `/admin` → API usage & costs explains each one.
 
 ## Google Places (New)
-- `POST https://places.googleapis.com/v1/places:searchText` (`textQuery`, `languageCode`, `regionCode`, `pageSize`)
+- `POST https://places.googleapis.com/v1/places:searchText` (`textQuery`, `languageCode`, `regionCode`, `pageSize`, `includePureServiceAreaBusinesses`, optional `locationBias`)
   and `GET https://places.googleapis.com/v1/places/{placeId}`; headers `X-Goog-Api-Key`, `X-Goog-FieldMask`.
+- Listing search (wizard step 2): the automatic run searches name + city, then phone, then other names (max 3 paid calls, stops at
+  a strong match) and hides places that share no name, phone or website. The search box takes free text, a place ID or a
+  Google Maps link (`ListingQueryParser`; short links are resolved from their redirect, Google pages are never fetched).
+- Demo listings (`fake_business_data`) are never offered or counted as linked in production or once a real driver is set.
 - Field mask: id, displayName, formattedAddress, types, primaryType, national/international phone,
   websiteUri, rating, userRatingCount, businessStatus, googleMapsUri, location (+ regularOpeningHours on details).
   These include Enterprise fields (phone, website, rating, hours) → Enterprise SKU. `reviews` only with

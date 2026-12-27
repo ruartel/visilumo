@@ -27,17 +27,16 @@ class DiscoverBusinessStep implements ScanStepHandler
 
     public function plannedCalls(Business $business, array $scope): array
     {
-        if ($business->identity_provider_id) {
+        if ($business->linkedListingId()) {
             return [];
         }
-        $names = min((int) config('visilumo.discovery.max_name_lookups', 3), count($business->allNames()));
 
-        return [[$this->listings->key(), 'business.find', $names]];
+        return [[$this->listings->key(), 'business.find', count($this->discovery->lookups($business))]];
     }
 
     public function handle(Scan $scan, Business $business): array
     {
-        if ($business->identity_provider_id) {
+        if ($business->linkedListingId()) {
             throw new StepSkipped('already_linked');
         }
 

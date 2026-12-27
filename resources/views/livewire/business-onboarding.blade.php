@@ -133,6 +133,23 @@
             <h3 class="font-semibold text-navy text-lg mb-1">{{ __('onboarding.steps.discover') }}</h3>
             <p class="text-sm text-gray-500 mb-4">{{ __('onboarding.discovery.help') }}</p>
 
+            @if ($demoListings)
+                <p class="mb-4 rounded-md bg-purple-50 p-3 text-sm text-purple-700" role="status">{{ __('onboarding.discovery.demo') }}</p>
+            @endif
+
+            <form wire:submit="searchListing" class="mb-4 rounded-lg border border-gray-200 bg-gray-50 p-4">
+                <label for="ob-listing-query" class="{{ $label }}">{{ __('onboarding.discovery.query_label') }}</label>
+                <div class="flex flex-col gap-2 sm:flex-row">
+                    <input id="ob-listing-query" type="text" dir="auto" wire:model="listingQuery" class="{{ $input }}" placeholder="{{ __('onboarding.discovery.query_placeholder') }}" aria-describedby="ob-listing-help">
+                    <x-primary-button wire:loading.attr="disabled" class="justify-center whitespace-nowrap">
+                        <span wire:loading.remove wire:target="searchListing">{{ __('onboarding.discovery.query_button') }}</span>
+                        <span wire:loading wire:target="searchListing">{{ __('onboarding.discovery.searching') }}</span>
+                    </x-primary-button>
+                </div>
+                @error('listingQuery') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
+                <p id="ob-listing-help" class="mt-2 text-xs text-gray-500">{{ __('onboarding.discovery.query_help') }}</p>
+            </form>
+
             @if (! $discovered)
                 <x-primary-button type="button" wire:click="discover" wire:loading.attr="disabled">
                     <span wire:loading.remove wire:target="discover">{{ __('onboarding.discovery.search') }}</span>
@@ -161,7 +178,10 @@
                                         <div><dt class="inline text-gray-400">{{ __('onboarding.fields.website_url') }}:</dt> <dd class="inline break-all" dir="ltr">{{ $candidate->website_url ?? __('common.not_available') }}</dd></div>
                                         <div><dt class="inline text-gray-400">{{ __('onboarding.fields.category') }}:</dt> <dd class="inline">{{ $candidate->category ?? __('common.not_available') }}</dd></div>
                                         <div><dt class="inline text-gray-400">{{ __('onboarding.discovery.rating') }}:</dt> <dd class="inline">{{ $candidate->rating !== null ? number_format($candidate->rating, 1).' ★' : __('common.not_available') }} · {{ $candidate->review_count !== null ? trans_choice('onboarding.discovery.reviews', $candidate->review_count, ['count' => $candidate->review_count]) : __('common.not_available') }}</dd></div>
-                                        <div><dt class="inline text-gray-400">{{ __('onboarding.discovery.provider_id') }}:</dt> <dd class="inline text-xs" dir="ltr">{{ $candidate->provider }} · {{ \Illuminate\Support\Str::limit($candidate->provider_id, 32) }}</dd></div>
+                                        <div><dt class="inline text-gray-400">{{ __('onboarding.discovery.provider_id') }}:</dt> <dd class="inline text-xs" dir="ltr">{{ $candidate->provider === 'google_places' ? 'Google' : $candidate->provider }} · {{ \Illuminate\Support\Str::limit($candidate->provider_id, 32) }}</dd></div>
+                                        @if ($candidate->provider === 'google_places')
+                                            <div><a href="https://www.google.com/maps/search/?{{ http_build_query(['api' => 1, 'query' => $candidate->name, 'query_place_id' => $candidate->provider_id]) }}" target="_blank" rel="noopener noreferrer" class="text-navy-600 underline">{{ __('onboarding.discovery.view_on_maps') }}</a></div>
+                                        @endif
                                     </dl>
                                     <x-provenance :value="$candidate->provenance" class="mt-2" />
                                 </div>
@@ -191,7 +211,7 @@
                     @empty
                         {{-- A failed search is not "no listings found". --}}
                         @unless ($discoveryError)
-                            <li class="text-sm text-gray-500">{{ __('onboarding.discovery.none') }}</li>
+                            <li class="text-sm text-gray-500">{{ $manualSearch ? __('onboarding.discovery.none') : __('onboarding.discovery.none_automatic') }}</li>
                         @endunless
                     @endforelse
                 </ul>

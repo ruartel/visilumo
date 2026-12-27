@@ -27,7 +27,8 @@ class SafeHttpFetcher
 {
     public function __construct(private readonly UrlSafetyValidator $validator) {}
 
-    public function get(string $url, ?int $maxBytes = null, string $accept = 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5'): FetchResult
+    /** @param (callable(string): bool)|null $stopAt return true to end at a redirect target without requesting it */
+    public function get(string $url, ?int $maxBytes = null, string $accept = 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5', ?callable $stopAt = null): FetchResult
     {
         $config = config('visilumo.website_audit');
         $maxRedirects = (int) ($config['max_redirects'] ?? 5);
@@ -105,6 +106,9 @@ class SafeHttpFetcher
                     return $this->result($url, $current, $status, $redirects, $started, 'unsafe_url', $headers);
                 }
                 $current = $next;
+                if ($stopAt && $stopAt($current)) {
+                    return new FetchResult($url, $current, $status, $headers, '', $redirects, null, $this->ms($started));
+                }
 
                 continue;
             }

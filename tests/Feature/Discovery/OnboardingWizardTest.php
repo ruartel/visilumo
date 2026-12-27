@@ -223,7 +223,7 @@ class OnboardingWizardTest extends TestCase
         $link = route('businesses.onboarding.edit', [$business, 'step' => 2]);
 
         $this->get(route('businesses.edit', $business))->assertOk()
-            ->assertSee(__('onboarding.discovery.search'))->assertSee($link, false)
+            ->assertSee(__('onboarding.find_listing'))->assertSee($link, false)
             ->assertSee(ScanFinding::GOOGLE_ADD_LISTING_URL, false)->assertSee('name="services"', false);
 
         $finding = fn (string $rule) => ScanFinding::withoutGlobalScopes()->where('business_id', $business->id)->where('rule', $rule)->sole();
@@ -302,7 +302,9 @@ class OnboardingWizardTest extends TestCase
         ];
 
         foreach ($failures as $failure) {
-            $this->mock(BusinessDataProviderInterface::class)->shouldReceive('findBusinesses')->andThrow($failure);
+            $provider = $this->mock(BusinessDataProviderInterface::class);
+            $provider->shouldReceive('key')->andReturn('google_places');
+            $provider->shouldReceive('findBusinesses')->andThrow($failure);
 
             $this->wizard($owner, $org, ['business' => $business, 'startStep' => 2])
                 ->call('discover')

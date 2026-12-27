@@ -18,5 +18,9 @@ final readonly class BusinessLookup
         public ?string $websiteUrl = null,
         public ?string $category = null,
         public int $limit = 5,
+        /** Prefer results near this point (a bias, not a filter). */
+        public ?float $latitude = null,
+        public ?float $longitude = null,
+        public int $radiusMeters = 20_000,
     ) {}
 }

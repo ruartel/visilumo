@@ -12,6 +12,11 @@ class DiscoveryUnavailable extends RuntimeException
         return new self(__('onboarding.discovery.rate_limited'));
     }
 
+    public static function linkNotRecognized(): self
+    {
+        return new self(__('onboarding.discovery.link_not_recognized'));
+    }
+
     public static function blocked(): self
     {
         return new self(__('onboarding.discovery.unavailable'));
