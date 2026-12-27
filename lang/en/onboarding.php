@@ -107,4 +107,6 @@ return [
     'listing' => 'Business listing',
     'listing_linked' => 'Linked (match :score%)',
     'listing_not_linked' => 'Not linked',
+    'link_listing' => 'Link a listing',
+    'change_listing' => 'Change listing',
 ];

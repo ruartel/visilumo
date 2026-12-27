@@ -314,10 +314,10 @@ class ScanService
         return 'business:'.$business->getKey();
     }
 
-    /** Same business, type, inputs and day → same key. Changing keywords or website yields a new scan. */
+    /** Same business, type, inputs and day → same key. Changing any value the results depend on yields a new scan. */
     private function dedupKey(Business $business, ScanType $type): string
     {
-        return hash('sha256', json_encode([$business->getKey(), $type->value, now()->toDateString(), $this->inputSnapshot($business)]));
+        return hash('sha256', json_encode([$business->getKey(), $type->value, now()->toDateString(), $this->inputSnapshot($business), $this->profileSnapshot($business)]));
     }
 
     /** @return array<string, mixed> */
@@ -330,6 +330,25 @@ class ScanService
             'keywords' => $business->keywords()->where('is_active', true)->orderBy('keyword')->get(['keyword', 'device', 'locale'])->toArray(),
             'competitors' => $business->competitors()->where('status', 'active')->orderBy('id')->pluck('id')->all(),
             'locale' => $business->locale,
+        ];
+    }
+
+    /**
+     * Profile details that findings and the score read. Part of the dedup key only (hashed), not stored in scans.input.
+     *
+     * @return array<string, mixed>
+     */
+    private function profileSnapshot(Business $business): array
+    {
+        $location = $business->primaryLocation()->first();
+
+        return [
+            'name' => $business->name,
+            'phone' => $business->phone,
+            'category' => $business->category,
+            'description' => $business->description,
+            'services' => $business->services,
+            'address' => [$location?->address_line, $location?->city],
         ];
     }
 

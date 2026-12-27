@@ -3,6 +3,7 @@
 namespace App\Modules\Businesses\Data;
 
 use App\Enums\BusinessStatus;
+use App\Modules\Discovery\Support\Normalizer;
 
 final readonly class BusinessData
 {
@@ -19,6 +20,9 @@ final readonly class BusinessData
         /** weekly|monthly|null; only applied when $setsScanFrequency (the edit form sends it, create does not). */
         public ?string $scanFrequency = null,
         public bool $setsScanFrequency = false,
+        /** @var list<string> Main services; only applied when $setsServices, so callers without the field keep them. */
+        public array $services = [],
+        public bool $setsServices = false,
     ) {}
 
     /** @param array<string, mixed> $validated */
@@ -38,6 +42,8 @@ final readonly class BusinessData
                 : null,
             scanFrequency: $validated['scan_frequency'] ?? null,
             setsScanFrequency: array_key_exists('scan_frequency', $validated),
+            services: Normalizer::list($validated['services'] ?? null, 10),
+            setsServices: array_key_exists('services', $validated),
         );
     }
 
@@ -46,6 +52,7 @@ final readonly class BusinessData
     {
         return [
             ...($this->setsScanFrequency ? ['scan_frequency' => $this->scanFrequency] : []),
+            ...($this->setsServices ? ['services' => $this->services ?: null] : []),
             'name' => $this->name,
             'category' => $this->category,
             'description' => $this->description,

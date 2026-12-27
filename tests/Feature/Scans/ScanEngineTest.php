@@ -145,6 +145,25 @@ class ScanEngineTest extends TestCase
         $this->assertSame(1, app(EntitlementService::class)->usage($org, Feature::MonthlyScans));
     }
 
+    public function test_completing_the_profile_allows_a_new_scan_on_the_same_day_and_clears_the_finding(): void
+    {
+        [$owner, $org] = $this->createTenant(Plan::PRO);
+        $business = $this->makeBusiness($org, $owner);
+
+        $first = $this->runScan($owner, $business);
+        $this->assertTrue($first->findings()->withoutGlobalScopes()->where('rule', 'business_profile_incomplete')->exists());
+
+        $this->actingAs($owner)->put(route('businesses.update', $business), [
+            'name' => $business->name, 'category' => $business->category, 'website_url' => $business->website_url,
+            'phone' => $business->phone, 'city' => 'חיפה', 'address_line' => 'הרצל 1', 'locale' => 'he',
+            'description' => 'מרפאת שיניים משפחתית', 'services' => 'שתלים, הלבנה',
+        ])->assertSessionHasNoErrors();
+
+        $second = $this->runScan($owner, $business->fresh());
+        $this->assertNotSame($first->id, $second->id);
+        $this->assertFalse($second->findings()->withoutGlobalScopes()->where('rule', 'business_profile_incomplete')->exists());
+    }
+
     public function test_a_second_scan_cannot_start_while_one_is_active(): void
     {
         Bus::fake();

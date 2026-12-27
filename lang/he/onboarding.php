@@ -107,4 +107,6 @@ return [
     'listing' => 'רישום העסק',
     'listing_linked' => 'מקושר (התאמה :score%)',
     'listing_not_linked' => 'לא מקושר',
+    'link_listing' => 'קישור רישום',
+    'change_listing' => 'החלפת רישום',
 ];

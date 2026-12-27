@@ -184,6 +184,39 @@ class OnboardingWizardTest extends TestCase
         $this->assertSame(0, $business->keywords()->withoutGlobalScopes()->count());
     }
 
+    public function test_listing_can_be_linked_after_setup_from_the_business_page_and_the_finding(): void
+    {
+        [$owner, $org] = $this->createTenant(Plan::PRO);
+        $viewer = $this->addMember($org, OrganizationRole::Viewer);
+        $business = $this->makeBusiness($org, $owner, linkListing: false);
+        $this->actingAs($owner)->post(route('businesses.scans.store', $business))->assertSessionHasNoErrors();
+        $link = route('businesses.onboarding.edit', [$business, 'step' => 2]);
+
+        $this->actingAs($owner)->get(route('businesses.show', $business))->assertOk()
+            ->assertSee(__('onboarding.link_listing'))->assertSee(__('findings.fix_here'))->assertSee($link, false);
+        $this->actingAs($viewer)->get(route('businesses.show', $business))->assertOk()->assertDontSee($link, false);
+        $this->actingAs($viewer)->get($link)->assertForbidden();
+        $this->actingAs($owner)->get($link)->assertOk()->assertSee(__('onboarding.discovery.search'));
+
+        $wizard = $this->wizard($owner, $org, ['business' => $business, 'startStep' => 2])->assertSet('step', 2)->call('discover');
+        $candidate = BusinessDiscoveryCandidate::withoutGlobalScopes()->where('business_id', $business->id)->orderByDesc('confidence')->first();
+        $wizard->call('selectCandidate', $candidate->id)->assertSet('step', 3);
+
+        $business->refresh();
+        $this->assertSame($candidate->provider_id, $business->identity_provider_id);
+        $this->assertSame(BusinessStatus::Active, $business->status);
+    }
+
+    public function test_requested_step_cannot_skip_ahead_of_unfinished_setup(): void
+    {
+        [$owner, $org] = $this->createTenant(Plan::PRO);
+        $business = $this->makeBusiness($org, $owner, linkListing: false);
+        $business->forceFill(['status' => BusinessStatus::Onboarding, 'onboarding_step' => 2])->save();
+
+        $this->wizard($owner, $org, ['business' => $business, 'startStep' => 5])->assertSet('step', 2);
+        $this->wizard($owner, $org, ['business' => $business, 'startStep' => 1])->assertSet('step', 1);
+    }
+
     public function test_viewer_cannot_open_or_use_the_wizard(): void
     {
         [$owner, $org] = $this->createTenant(Plan::PRO);

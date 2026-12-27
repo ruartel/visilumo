@@ -30,6 +30,7 @@ return [
         'consistency' => 'Consistency',
     ],
     'action' => 'What to do',
+    'fix_here' => 'Fix this',
     'evidence' => 'Evidence',
     'mark_resolved' => 'Mark resolved',
     'dismiss' => 'Dismiss',
@@ -40,7 +41,7 @@ return [
         'no_listing_linked' => [
             'title' => 'No business listing is linked',
             'description' => 'Visilumo could not compare your details with a public business listing because none is linked.',
-            'action' => 'Finish the listing step in setup, or create a Google Business Profile if you do not have one.',
+            'action' => 'If your business is already on Google, search for it under "Find your business" and choose "This is my business". If it has no listing, create a Google Business Profile.',
         ],
         'listing_not_found' => [
             'title' => 'The linked listing was not found',
@@ -55,7 +56,7 @@ return [
         'business_profile_incomplete' => [
             'title' => 'Your Visilumo profile is incomplete',
             'description' => 'A description or list of services is missing, which limits keyword and competitor suggestions.',
-            'action' => 'Add a short description and your main services.',
+            'action' => 'Add both a short description and your main services under "Edit business".',
         ],
         'no_website' => [
             'title' => 'No website',

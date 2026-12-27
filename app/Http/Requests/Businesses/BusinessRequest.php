@@ -40,6 +40,7 @@ class BusinessRequest extends FormRequest
             'name' => ['required', 'string', 'max:160'],
             'category' => ['nullable', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:2000'],
+            'services' => ['sometimes', 'nullable', 'string', 'max:1000'],
             'website_url' => ['nullable', 'string', 'max:2048', new SafeExternalUrl],
             'phone' => ['nullable', 'string', 'max:32', 'regex:/^[0-9+\-\s()]{6,32}$/'],
             'email' => ['nullable', 'email', 'max:255'],
