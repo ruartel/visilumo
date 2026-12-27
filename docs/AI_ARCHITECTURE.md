@@ -20,6 +20,7 @@ Controller (FormRequest + policy useAi) → Service (quota, kill switch, feature
 `AiException` carries short codes only (`kill_switch`, `feature_disabled`, `route_disabled`,
 `budget_exceeded`, `cost_too_high`, `context_too_large`, `provider_unavailable`, `provider_error`,
 `invalid_output`, `busy`, `no_scan`, `no_queries`, `insufficient_data`, …) which map to translated messages.
+An optional detail (`provider_unavailable:paid_apis_disabled`) is stored for the super admin only (AI_PROVIDERS.md).
 
 ## Business context and evidence ids
 `BusinessContextBuilder::build(business, scan, locale)` produces a compact, bounded JSON pack and the list of

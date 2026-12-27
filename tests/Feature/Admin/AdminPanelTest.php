@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin;
 use App\Filament\Pages\ScanSettings;
 use App\Filament\Resources\PlanResource\Pages\EditPlan;
 use App\Filament\Resources\ProviderSettingResource\Pages\CreateProviderSetting;
+use App\Models\AiExecution;
 use App\Models\Business;
 use App\Models\Plan;
 use App\Models\ProviderSetting;
@@ -80,6 +81,15 @@ class AdminPanelTest extends TestCase
         $this->actingAs($admin)->get('/admin/api-usage-logs')->assertOk()
             ->assertSee('http_403:API_KEY_HTTP_REFERRER_BLOCKED')
             ->assertSee(GoogleErrorReason::KeyReferrerBlocked->hint());
+    }
+
+    public function test_ai_executions_screen_explains_why_a_call_was_blocked(): void
+    {
+        AiExecution::create(['task_type' => 'geo_visibility_query', 'provider' => 'openai', 'model' => 'gpt-5.4-mini', 'status' => 'blocked', 'error_code' => 'provider_unavailable:paid_apis_disabled']);
+
+        $this->actingAs($this->superAdmin())->get('/admin/ai-executions')->assertOk()
+            ->assertSee('provider_unavailable:paid_apis_disabled')
+            ->assertSee('VISILUMO_PAID_APIS_ENABLED=true');
     }
 
     public function test_super_admin_can_change_plan_price_and_limits(): void

@@ -5,11 +5,12 @@ namespace App\Modules\Integrations\Http;
 use App\Models\ProviderRequest;
 use App\Modules\Integrations\Budget\ApiBudgetService;
 use App\Modules\Integrations\Exceptions\ApiCallBlocked;
+use App\Modules\Integrations\Exceptions\ProviderNotConfigured;
 use App\Modules\Integrations\Exceptions\ProviderRequestFailed;
 use App\Modules\Integrations\Exceptions\TransientProviderError;
 use App\Modules\Integrations\Support\ApiCostGuard;
 use App\Modules\Integrations\Support\ApiUsageRecorder;
-use App\Modules\Integrations\Support\GoogleErrorReason;
+use App\Modules\Integrations\Support\ProviderErrorReasons;
 use App\Modules\Integrations\Support\ProviderPricing;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -26,10 +27,11 @@ use Throwable;
  *  3. returns a cached normalized response for an identical recent request when the provider allows caching,
  *  4. reserves budget atomically (ApiBudgetService),
  *  5. sends with timeouts and retries (connection errors, 429, 5xx) using exponential backoff,
+ *     except a 429 that only the account owner can clear (no credit left),
  *  6. settles the reservation and records usage (cost, duration, status) without any secret or raw body.
  *
  * Errors are reduced to short codes (http_403, invalid_response, timeout): provider bodies can echo
- * request data and must never reach logs or customers. The only addition is an allowlisted GoogleErrorReason.
+ * request data and must never reach logs or customers. The only addition is an allowlisted ProviderErrorReason.
  */
 class ProviderHttpClient
 {
@@ -50,6 +52,7 @@ class ProviderHttpClient
      * @throws ApiCallBlocked
      * @throws TransientProviderError
      * @throws ProviderRequestFailed
+     * @throws ProviderNotConfigured when credentials are missing (nothing was sent, nothing is charged)
      */
     public function call(ProviderCall $call, callable $send, callable $normalize, ?callable $actualCost = null): array
     {
@@ -72,6 +75,7 @@ class ProviderHttpClient
         $started = hrtime(true);
         $response = null;
         $errorCode = null;
+        $reason = null;
         $retries = (int) config('visilumo.http.retries', 2);
 
         try {
@@ -84,7 +88,8 @@ class ProviderHttpClient
                     $errorCode = 'connection_error';
                 }
 
-                $retryable = $response === null || $response->status() === 429 || $response->serverError();
+                $reason = $response?->failed() ? ProviderErrorReasons::fromResponse($call->provider, $response) : null;
+                $retryable = $response === null || $response->serverError() || ($response->status() === 429 && $reason?->isRetryable() !== false);
                 if (! $retryable || $attempt >= $retries) {
                     break;
                 }
@@ -93,7 +98,7 @@ class ProviderHttpClient
 
             $duration = (int) ((hrtime(true) - $started) / 1_000_000);
 
-            if ($response === null || $response->status() === 429 || $response->serverError()) {
+            if ($retryable) {
                 $errorCode ??= $response?->status() === 429 ? 'rate_limited' : 'http_'.$response?->status();
                 $this->settleAndRecord($call, $reservation, false, null, $response?->status(), $duration, $errorCode);
 
@@ -101,7 +106,7 @@ class ProviderHttpClient
             }
 
             if (! $response->successful()) {
-                $failure = new ProviderRequestFailed($call->provider, 'http_'.$response->status(), $response->status(), GoogleErrorReason::fromResponse($response));
+                $failure = new ProviderRequestFailed($call->provider, 'http_'.$response->status(), $response->status(), $reason);
                 $this->settleAndRecord($call, $reservation, false, null, $response->status(), $duration, $failure->detailedCode());
 
                 throw $failure;
@@ -120,6 +125,10 @@ class ProviderHttpClient
 
             return $normalized;
         } catch (TransientProviderError|ProviderRequestFailed $e) {
+            throw $e;
+        } catch (ProviderNotConfigured $e) {
+            $this->budgets->release($reservation, 'not_configured');
+
             throw $e;
         } catch (Throwable $e) {
             // Unexpected local error after the reservation: settle at the estimate (never assume free).

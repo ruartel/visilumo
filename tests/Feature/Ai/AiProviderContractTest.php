@@ -6,6 +6,7 @@ use App\Enums\AiTaskType;
 use App\Models\AiExecution;
 use App\Models\AiModel;
 use App\Models\AiTaskRoute;
+use App\Models\ApiBudget;
 use App\Models\ApiUsageLog;
 use App\Models\Business;
 use App\Models\Plan;
@@ -16,7 +17,9 @@ use App\Modules\Ai\AiSettings;
 use App\Modules\Ai\Data\AiResult;
 use App\Modules\Ai\Data\AiTaskRequest;
 use App\Modules\Ai\Exceptions\AiException;
+use App\Modules\Ai\Support\AiErrorHint;
 use App\Modules\Security\UrlSafetyValidator;
+use App\Modules\Settings\SystemSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -174,12 +177,25 @@ class AiProviderContractTest extends TestCase
         Http::fake();
 
         AiModel::query()->where('provider', 'openai')->update(['is_enabled' => false]);
-        $this->assertAiError('provider_unavailable');
+        $this->assertAiError('provider_unavailable', 'model_disabled');
         AiModel::query()->where('provider', 'openai')->update(['is_enabled' => true]);
 
         config(['visilumo.paid_apis_enabled' => false]);
-        $this->assertAiError('provider_unavailable');
+        $this->assertAiError('provider_unavailable', 'paid_apis_disabled');
         config(['visilumo.paid_apis_enabled' => true]);
+
+        ProviderSetting::query()->where('provider', 'openai')->update(['is_enabled' => false]);
+        $this->assertAiError('provider_unavailable', 'provider_disabled');
+        ProviderSetting::query()->where('provider', 'openai')->update(['is_enabled' => true]);
+
+        app(SystemSettings::class)->set(SystemSettings::API_KILL_SWITCH, true);
+        $this->assertAiError('provider_unavailable', 'api_kill_switch');
+        app(SystemSettings::class)->set(SystemSettings::API_KILL_SWITCH, false);
+
+        config(['visilumo.credentials.openai.api_key' => null]);
+        $this->assertAiError('provider_unavailable', 'not_configured');
+        $this->assertSame(0, (int) ApiBudget::query()->sum('spent_micros') + (int) ApiBudget::query()->sum('reserved_micros'), 'A call that was never sent costs nothing.');
+        config(['visilumo.credentials.openai.api_key' => 'sk-test-openai']);
 
         app(AiSettings::class)->update(['budgets' => ['daily_micros' => 1]]);
         $this->assertAiError('budget_exceeded');
@@ -191,13 +207,97 @@ class AiProviderContractTest extends TestCase
         Http::assertNothingSent();
     }
 
-    private function assertAiError(string $code): void
+    public function test_openai_account_errors_are_named_and_a_missing_credit_is_not_retried(): void
+    {
+        $this->route('openai', 'gpt-5.4-mini');
+        $error = fn (string $type, ?string $code) => ['error' => ['message' => 'secret prompt text', 'type' => $type, 'param' => null, 'code' => $code]];
+        Http::fake(['api.openai.com/*' => Http::sequence()
+            ->push($error('insufficient_quota', 'credit_balance_exhausted'), 429)
+            ->push($error('invalid_request_error', 'model_not_found'), 404)
+            ->push($error('invalid_request_error', 'something_new'), 401)
+            ->push($error('rate_limit_error', 'slow_down'), 429)
+            ->push($error('rate_limit_error', 'slow_down'), 429)
+            ->push($error('rate_limit_error', 'slow_down'), 429)]);
+
+        $this->assertAiError('provider_error', 'http_429:credit_balance_exhausted');
+        $this->assertAiError('provider_error', 'http_404:model_not_found');
+        $this->assertAiError('provider_error', 'http_401');
+        $this->assertAiError('provider_error', 'rate_limited');
+
+        Http::assertSentCount(6);
+        foreach (AiExecution::query()->pluck('error_code') as $code) {
+            $this->assertNotNull(AiErrorHint::for($code), $code);
+        }
+        $this->assertStringNotContainsString('secret prompt', json_encode([ApiUsageLog::all(), AiExecution::all()]));
+    }
+
+    public function test_temperature_is_not_sent_to_a_model_that_does_not_support_it(): void
+    {
+        $this->route('openai', 'gpt-5.4-mini');
+        AiModel::query()->where('provider', 'openai')->update(['supports_temperature' => false]);
+        Http::fake(['api.openai.com/*' => Http::response($this->openAiText(json_encode(self::ANSWER)))]);
+
+        $this->ask();
+
+        Http::assertSent(fn (Request $r) => ! array_key_exists('temperature', $r->data()));
+    }
+
+    public function test_a_geo_answer_cut_off_before_any_text_is_a_failure_not_a_missing_mention(): void
+    {
+        Http::fake(['api.openai.com/*' => Http::response(['status' => 'incomplete', 'incomplete_details' => ['reason' => 'max_output_tokens'],
+            'model' => 'gpt-5.4-mini', 'output' => [['type' => 'reasoning', 'summary' => []]], 'usage' => ['input_tokens' => 20, 'output_tokens' => 800]])]);
+
+        try {
+            $this->askGeo('geo:1');
+            $this->fail('Expected failure');
+        } catch (AiException $e) {
+            $this->assertSame('invalid_output:truncated', $e->detailedCode());
+        }
+        $execution = AiExecution::query()->latest('id')->firstOrFail();
+        $this->assertSame('invalid', $execution->status);
+        $this->assertGreaterThan(0, $execution->cost_micros, 'The provider still bills a cut-off answer.');
+    }
+
+    public function test_two_geo_samples_of_one_question_can_be_in_flight_together(): void
+    {
+        $nested = false;
+        Http::fake(['api.openai.com/*' => function () use (&$nested) {
+            if (! $nested) {
+                $nested = true;
+                $this->askGeo('geo:2'); // a second worker asks the same question while the first call is still open
+            }
+
+            return Http::response($this->openAiText('Clinic A'));
+        }]);
+
+        $this->assertSame('Clinic A', $this->askGeo('geo:1')->output['text']);
+        Http::assertSentCount(2);
+        $this->assertSame(2, AiExecution::query()->where('status', 'succeeded')->count());
+    }
+
+    private function askGeo(string $sample): AiResult
+    {
+        return app(AiManager::class)->run(new AiTaskRequest(
+            task: AiTaskType::GeoVisibilityQuery, business: $this->business, providerOverride: 'openai', modelOverride: 'gpt-5.4-mini',
+            webSearchOverride: true, plainQuestion: 'Which dentist in Haifa do you recommend?', allowReuse: false, sampleKey: $sample,
+        ));
+    }
+
+    /** @return array<string, mixed> */
+    private function openAiText(string $text): array
+    {
+        return ['status' => 'completed', 'model' => 'gpt-5.4-mini', 'output' => [['type' => 'message', 'content' => [['type' => 'output_text', 'text' => $text]]]],
+            'usage' => ['input_tokens' => 20, 'output_tokens' => 20]];
+    }
+
+    private function assertAiError(string $code, ?string $detail = null): void
     {
         try {
             $this->ask();
             $this->fail("Expected {$code}");
         } catch (AiException $e) {
             $this->assertSame($code, $e->errorCode);
+            $this->assertSame($detail, $e->detail);
         }
     }
 }

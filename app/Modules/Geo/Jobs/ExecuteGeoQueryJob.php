@@ -80,7 +80,7 @@ class ExecuteGeoQueryJob implements ShouldQueue
                         'provider_unavailable', 'route_disabled' => 'unavailable',
                         default => 'failed',
                     };
-                    $response->forceFill(['status' => $status, 'error' => $e->errorCode, 'executed_at' => now()])->save();
+                    $response->forceFill(['status' => $status, 'error' => $e->detailedCode(), 'executed_at' => now()])->save();
                     GeoRun::withoutGlobalScopes()->whereKey($run->getKey())->increment('failed_requests');
 
                     return;

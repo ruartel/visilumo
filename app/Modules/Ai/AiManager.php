@@ -143,9 +143,11 @@ class AiManager
                 taskInstruction: $repair ? $instruction."\n\n".$repair : $instruction,
             );
 
+            $detail = null;
             $lastError = 'cost_too_high'; // stays when no candidate fits the per-call cost cap
             foreach ($this->candidates($route, $inputTokens) as [$candidate, $estimate]) {
                 $lastError = 'provider_error';
+                $detail = null;
                 $execution->forceFill(['provider' => $candidate->provider, 'model' => $candidate->model, 'used_fallback' => $candidate !== $route, 'estimated_cost_micros' => $estimate])->save();
                 $repair = null;
 
@@ -153,7 +155,12 @@ class AiManager
                     try {
                         $response = $this->call($candidate, $request($candidate, $repair), $r, $execution);
                     } catch (ApiCallBlocked $e) {
-                        $lastError = in_array($e->reason, ['budget_exceeded'], true) ? 'budget_exceeded' : 'provider_unavailable';
+                        $lastError = $e->reason === 'budget_exceeded' ? 'budget_exceeded' : 'provider_unavailable';
+                        $detail = match ($e->reason) {
+                            'budget_exceeded' => null,
+                            'kill_switch' => 'api_kill_switch',
+                            default => $e->reason,
+                        };
                         if ($e->reason === 'kill_switch' || $e->reason === 'budget_exceeded') {
                             break 2; // Never try a fallback when spending is blocked.
                         }
@@ -161,6 +168,19 @@ class AiManager
                         continue 2;
                     } catch (TransientProviderError|ProviderRequestFailed|ProviderNotConfigured $e) {
                         $lastError = $e instanceof ProviderNotConfigured ? 'provider_unavailable' : 'provider_error';
+                        $detail = match (true) {
+                            $e instanceof ProviderNotConfigured => 'not_configured',
+                            $e instanceof ProviderRequestFailed => $e->detailedCode(),
+                            default => (string) str($e->getMessage())->afterLast(': '), // "openai: rate_limited"
+                        };
+
+                        continue 2;
+                    }
+
+                    if ($schema === null && trim($response->text) === '') {
+                        // Never store an empty answer as a result: a GEO run would count it as "not mentioned".
+                        $lastError = 'invalid_output';
+                        $detail = $response->truncated() ? 'truncated' : 'empty_answer';
 
                         continue 2;
                     }
@@ -175,21 +195,23 @@ class AiManager
                     }
 
                     $lastError = 'invalid_output';
+                    $detail = $response->truncated() ? 'truncated' : null;
                     $execution->forceFill(['validation_errors' => $check['errors']])->save();
                     $repair = 'Your previous answer did not match the required JSON schema ('.implode('; ', array_slice($check['errors'], 0, 5)).'). Return only valid JSON that matches the schema, citing only evidence ids present in the data.';
                 }
             }
 
-            $this->fail($execution, $lastError, $started);
-
-            throw new AiException($lastError);
+            throw new AiException($lastError, detail: $detail);
         } catch (AiException $e) {
+            $this->fail($execution, $e, $started);
+
             throw $e;
         } catch (Throwable $e) {
             report($e);
-            $this->fail($execution, 'provider_error', $started);
+            $failure = new AiException('provider_error', detail: 'internal_error');
+            $this->fail($execution, $failure, $started);
 
-            throw new AiException('provider_error');
+            throw $failure;
         } finally {
             $lock->release();
         }
@@ -235,18 +257,20 @@ class AiManager
     /** @throws ApiCallBlocked|TransientProviderError|ProviderRequestFailed|ProviderNotConfigured */
     private function call(AiRoute $route, AiRequest $request, AiTaskRequest $r, AiExecution $execution): AiResponse
     {
+        $model = null;
         if ($this->registry->isPaid($route->provider)) {
             $model = AiModel::query()->where('provider', $route->provider)->where('model', $route->model)->first();
             if (! $model || ! $model->is_enabled) {
-                throw ApiCallBlocked::providerDisabled($route->provider.':'.$route->model);
+                throw ApiCallBlocked::modelDisabled($route->provider, $route->model);
             }
         }
 
         $provider = $this->registry->get($route->provider);
         $request = new AiRequest(...array_merge(get_object_vars($request), [
             'estimatedCostMicros' => (int) $execution->estimated_cost_micros,
+            'sampleKey' => $r->sampleKey,
             'webSearch' => $request->webSearch && $provider->capabilities()->webSearch,
-            'temperature' => $provider->capabilities()->temperature ? $request->temperature : null,
+            'temperature' => $provider->capabilities()->temperature && ($model->supports_temperature ?? true) ? $request->temperature : null,
         ]));
 
         $execution->increment('attempts');
@@ -292,15 +316,15 @@ class AiManager
         );
     }
 
-    private function fail(AiExecution $execution, string $code, int|float $started): void
+    private function fail(AiExecution $execution, AiException $e, int|float $started): void
     {
         $execution->forceFill([
-            'status' => match ($code) {
+            'status' => match ($e->errorCode) {
                 'invalid_output' => 'invalid',
                 'budget_exceeded', 'provider_unavailable', 'cost_too_high' => 'blocked',
                 default => 'failed',
             },
-            'error_code' => $code,
+            'error_code' => $e->detailedCode(),
             'duration_ms' => (int) ((hrtime(true) - $started) / 1_000_000),
         ])->save();
     }

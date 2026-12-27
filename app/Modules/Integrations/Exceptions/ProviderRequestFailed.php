@@ -2,7 +2,7 @@
 
 namespace App\Modules\Integrations\Exceptions;
 
-use App\Modules\Integrations\Support\GoogleErrorReason;
+use App\Modules\Integrations\Contracts\ProviderErrorReason;
 use RuntimeException;
 
 /**
@@ -11,7 +11,7 @@ use RuntimeException;
  */
 class ProviderRequestFailed extends RuntimeException
 {
-    public function __construct(public readonly string $provider, public readonly string $errorCode, public readonly ?int $httpStatus = null, public readonly ?GoogleErrorReason $reason = null)
+    public function __construct(public readonly string $provider, public readonly string $errorCode, public readonly ?int $httpStatus = null, public readonly ?ProviderErrorReason $reason = null)
     {
         parent::__construct("Provider [{$provider}] request failed: ".$this->detailedCode());
     }

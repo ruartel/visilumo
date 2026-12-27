@@ -8,12 +8,19 @@ use RuntimeException;
  * Base for AI failures. Carries a short, customer-safe error code (never provider bodies or prompts).
  * Codes: kill_switch, feature_disabled, route_disabled, provider_unavailable, budget_exceeded,
  * cost_too_high, context_too_large, invalid_output, busy, insufficient_data, provider_error.
+ * $detail narrows the code down for the super admin (e.g. paid_apis_disabled, http_401); customers never see it.
  */
 class AiException extends RuntimeException
 {
-    public function __construct(public readonly string $errorCode, ?string $message = null)
+    public function __construct(public readonly string $errorCode, ?string $message = null, public readonly ?string $detail = null)
     {
         parent::__construct($message ?? $errorCode);
+    }
+
+    /** "provider_unavailable:paid_apis_disabled": what is stored for the super admin (64-character columns). */
+    public function detailedCode(): string
+    {
+        return mb_substr($this->detail === null ? $this->errorCode : $this->errorCode.':'.$this->detail, 0, 64);
     }
 
     public static function killSwitch(): self

@@ -16,7 +16,7 @@ before a request is sent). Treat them as **untested against production** until a
 ## Capabilities
 | | Structured output | Web search / grounding | Citations | Temperature |
 |---|---|---|---|---|
-| OpenAI | `text.format` json_schema | `tools: [{type: web_search}]` | `url_citation` annotations | yes |
+| OpenAI | `text.format` json_schema | `tools: [{type: web_search}]` | `url_citation` annotations | per model (`supports_temperature` in AI models & prices) |
 | Anthropic | `output_config.format` json_schema | tool `web_search_20260318` (max 3 uses) | text citations + search results | **no** (API version 2026-10-21 rejects sampling parameters; never sent) |
 | Gemini | `generationConfig.responseJsonSchema` | `tools: [{google_search: {}}]` | `groundingMetadata.groundingChunks` | yes |
 
@@ -33,7 +33,19 @@ Only JSON-schema keywords all three accept are sent; lengths, patterns and item 
    The model list follows the chosen provider; models still disabled in step 4 are shown but cannot be chosen.
    GEO visibility checks do not use this: choose their providers and models in AI settings → GEO monitoring.
 6. Admin → AI → AI settings: check the AI budgets and the kill switch.
-7. Watch Admin → AI → AI executions and the cost widget.
+7. Watch Admin → AI → AI executions and the cost widget. A failed or blocked call stores its exact cause in
+   `error_code` as `code:detail`, with a hint under it. After a change in `.env` run `php artisan optimize`.
+
+| `error_code` | Cause |
+|---|---|
+| `provider_unavailable:paid_apis_disabled` | step 2 is missing, or the config cache is old |
+| `provider_unavailable:provider_disabled` | step 3 is missing |
+| `provider_unavailable:model_disabled` | step 4 is missing |
+| `provider_unavailable:not_configured` | step 1 is missing (nothing is sent or charged) |
+| `provider_unavailable:api_kill_switch` | the API kill switch is on (separate from the AI kill switch) |
+| `provider_error:http_429:credit_balance_exhausted` | the OpenAI account has no API credit (not retried) |
+| `provider_error:…` | any other provider error: HTTP status plus an allowlisted reason (`OpenAiErrorReason`, `GoogleErrorReason`) |
+| `invalid_output:truncated` | the model used all of `max_output_tokens` before answering |
 
 ## Seeded models (all paid models disabled)
 Prices verified on 2026-12-16 from the official pricing pages (USD per 1M tokens, input / cached input / output):
