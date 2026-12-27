@@ -21,7 +21,8 @@ use Throwable;
  * Google Places API (New): Text Search and Place Details.
  *
  * Based on the official documentation (verified 2026-12-13):
- *  - POST https://places.googleapis.com/v1/places:searchText, body textQuery/languageCode/regionCode/pageSize
+ *  - POST https://places.googleapis.com/v1/places:searchText, body textQuery/languageCode/regionCode/pageSize/
+ *    includePureServiceAreaBusinesses/locationBias (verified 2026-12-27)
  *  - GET  https://places.googleapis.com/v1/places/{PLACE_ID}
  *  - headers X-Goog-Api-Key and X-Goog-FieldMask (comma separated, no spaces; "places." prefix for Text Search)
  * The field mask decides the billed SKU: phone, website, rating, userRatingCount and regularOpeningHours are
@@ -58,13 +59,22 @@ class GooglePlacesBusinessDataProvider implements BusinessDataProviderInterface
 
     public function findBusinesses(BusinessLookup $lookup): array
     {
-        $textQuery = trim(implode(' ', array_filter([$lookup->name, $lookup->address, $lookup->city])));
+        // No street address: with one, Text Search tends to return whatever is at or near that address.
+        $textQuery = trim(implode(' ', array_filter([$lookup->name, $lookup->city])));
         $body = [
             'textQuery' => mb_substr($textQuery, 0, 250),
             'languageCode' => $lookup->locale,
             'regionCode' => strtoupper($lookup->countryCode),
             'pageSize' => max(1, min(20, $lookup->limit)),
+            // Without this, businesses that hide their address (they visit customers or work online) are never returned.
+            'includePureServiceAreaBusinesses' => true,
         ];
+        if ($lookup->latitude !== null && $lookup->longitude !== null) {
+            $body['locationBias'] = ['circle' => [
+                'center' => ['latitude' => $lookup->latitude, 'longitude' => $lookup->longitude],
+                'radius' => (float) max(1, min(50_000, $lookup->radiusMeters)),
+            ]];
+        }
         $apiKey = $this->credentials->get($this->key(), 'api_key');
 
         $data = $this->http->call(

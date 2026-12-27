@@ -30,12 +30,12 @@ class FetchBusinessDetailsStep implements ScanStepHandler
 
     public function plannedCalls(Business $business, array $scope): array
     {
-        return $business->identity_provider_id ? [[$this->provider->key(), 'business.get', 1]] : [];
+        return $business->linkedListingId() ? [[$this->provider->key(), 'business.get', 1]] : [];
     }
 
     public function handle(Scan $scan, Business $business): array
     {
-        if (! $business->identity_provider_id) {
+        if (! $business->linkedListingId()) {
             $this->evidence->put($scan, 'profile', 'listing.found', null, A::NotCollected, DataProvenance::Missing);
             throw new StepSkipped('no_listing');
         }
@@ -44,7 +44,7 @@ class FetchBusinessDetailsStep implements ScanStepHandler
             throw new StepSkipped('provider_changed');
         }
 
-        $profile = $this->provider->getBusiness($business->identity_provider_id, $business->locale);
+        $profile = $this->provider->getBusiness($business->linkedListingId(), $business->locale);
 
         if (! $profile) {
             $this->evidence->put($scan, 'profile', 'listing.found', false, A::Missing, DataProvenance::Verified, ['provider' => $this->provider->key()]);

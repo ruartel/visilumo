@@ -50,8 +50,8 @@ return [
             'description' => 'Your business may already be on Google, but you have not yet chosen in Visilumo which listing is yours. Until then we cannot compare details or show ratings and reviews.',
             'action' => 'If your business is already on Google, search for it under "Find your business" and choose "This is my business". If it has no listing, create a Google Business Profile.',
             'steps' => [
-                'Open "Edit business" and choose "Search listings" under "Google business listing".',
-                'Choose "Search listings" again on the "Find your business" screen.',
+                'Open "Edit business" and choose "Find the listing" under "Google business listing".',
+                'On the "Find your business" screen, search by name, address or phone, or paste a Google Maps link.',
                 'Next to the right listing, choose "This is my business".',
                 'Go back to the business page and run a "Full scan". The finding clears in the new scan.',
             ],

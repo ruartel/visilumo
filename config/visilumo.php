@@ -102,7 +102,7 @@ return [
     'rate_limits' => [
         'business_writes_per_minute' => 30,
         // Each discovery search may call a paid listings API; capped per business per day.
-        'discovery_searches_per_business_per_day' => (int) env('VISILUMO_DISCOVERY_DAILY_LIMIT', 10),
+        'discovery_searches_per_business_per_day' => (int) env('VISILUMO_DISCOVERY_DAILY_LIMIT', 20),
     ],
 
     'competitors' => [
@@ -111,7 +111,7 @@ return [
     ],
 
     'discovery' => [
-        // How many names (official + alternatives) are searched per discovery run.
+        // Paid searches per automatic run (name, phone, other names); it stops early on a strong match.
         'max_name_lookups' => 3,
         'candidates_per_lookup' => 5,
         // Unselected candidates are deleted after this many days (provider caching terms).

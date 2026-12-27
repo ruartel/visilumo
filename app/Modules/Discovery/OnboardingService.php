@@ -138,7 +138,7 @@ class OnboardingService
      */
     public function confirmInformation(Business $business, array $choices, array $userValues): Business
     {
-        $candidate = $business->discoveryCandidates()->where('is_selected', true)->first();
+        $candidate = $business->selectedCandidate();
         $providerValues = $candidate ? $this->providerValues($candidate) : [];
 
         $sources = $business->field_sources ?? [];

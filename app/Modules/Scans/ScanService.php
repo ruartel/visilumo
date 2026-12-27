@@ -326,7 +326,7 @@ class ScanService
         return [
             'website_url' => $business->website_url,
             'domain_aliases' => $business->domain_aliases,
-            'listing' => $business->identity_provider_id,
+            'listing' => $business->linkedListingId(),
             'keywords' => $business->keywords()->where('is_active', true)->orderBy('keyword')->get(['keyword', 'device', 'locale'])->toArray(),
             'competitors' => $business->competitors()->where('status', 'active')->orderBy('id')->pluck('id')->all(),
             'locale' => $business->locale,

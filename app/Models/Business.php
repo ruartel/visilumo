@@ -7,6 +7,7 @@ use App\Enums\CompetitorStatus;
 use App\Enums\OwnershipStatus;
 use App\Models\Concerns\BelongsToOrganization;
 use App\Modules\Discovery\Support\Normalizer;
+use App\Modules\Integrations\Fakes\FakeBusinessDataProvider;
 use Database\Factories\BusinessFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -95,6 +96,22 @@ class Business extends Model
     public function discoveryCandidates(): HasMany
     {
         return $this->hasMany(BusinessDiscoveryCandidate::class);
+    }
+
+    /** Provider ID of the linked listing, or null when none is linked. A demo listing does not count on a real system. */
+    public function linkedListingId(): ?string
+    {
+        $isDemo = $this->identity_provider === FakeBusinessDataProvider::KEY
+            && (app()->isProduction() || config('visilumo.providers.business_data', 'fake') !== 'fake');
+
+        return $isDemo ? null : $this->identity_provider_id;
+    }
+
+    /** The discovery candidate behind the linked listing, while it is still stored. */
+    public function selectedCandidate(): ?BusinessDiscoveryCandidate
+    {
+        return $this->linkedListingId() === null ? null
+            : $this->discoveryCandidates()->where('is_selected', true)->where('provider', $this->identity_provider)->first();
     }
 
     /** @return HasMany<BusinessScore, $this> */

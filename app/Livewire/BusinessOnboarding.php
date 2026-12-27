@@ -5,7 +5,6 @@ namespace App\Livewire;
 use App\Enums\AppLocale;
 use App\Enums\Feature;
 use App\Models\Business;
-use App\Models\BusinessDiscoveryCandidate;
 use App\Modules\Billing\EntitlementService;
 use App\Modules\Billing\Exceptions\FeatureLimitExceeded;
 use App\Modules\Discovery\BusinessDiscoveryService;
@@ -82,6 +81,10 @@ class BusinessOnboarding extends Component
 
     public ?string $discoveryError = null;
 
+    public string $listingQuery = '';
+
+    public bool $manualSearch = false;
+
     // Step 3 — confirmation: field => 'user'|'provider', and the user's (editable) values.
     /** @var array<string, string> */
     public array $choices = [];
@@ -146,14 +149,30 @@ class BusinessOnboarding extends Component
         $this->goToStep(2, $business);
     }
 
+    /** Automatic search from the business details. */
     public function discover(BusinessDiscoveryService $discovery): void
+    {
+        $this->findListings(fn (Business $business) => $discovery->discover($business), manual: false);
+    }
+
+    /** Search by free text or a pasted Google Maps link. */
+    public function searchListing(BusinessDiscoveryService $discovery): void
+    {
+        $this->authorize('update', $this->business());
+        $this->validate(['listingQuery' => ['required', 'string', 'min:2', 'max:2048']]);
+        $this->findListings(fn (Business $business) => $discovery->search($business, $this->listingQuery), manual: true);
+    }
+
+    /** @param callable(Business): mixed $find */
+    private function findListings(callable $find, bool $manual): void
     {
         $business = $this->business();
         $this->authorize('update', $business);
         $this->discoveryError = null;
+        $this->manualSearch = $manual;
 
         try {
-            $discovery->discover($business);
+            $find($business);
         } catch (DiscoveryUnavailable $e) {
             $this->discoveryError = $e->getMessage();
         } catch (ProviderNotConfigured|ProviderRequestFailed|TransientProviderError $e) {
@@ -165,12 +184,12 @@ class BusinessOnboarding extends Component
         $this->discovered = true;
     }
 
-    public function selectCandidate(int $candidateId, OnboardingService $onboarding): void
+    public function selectCandidate(int $candidateId, OnboardingService $onboarding, BusinessDiscoveryService $discovery): void
     {
         $business = $this->business();
         $this->authorize('update', $business);
 
-        $candidate = BusinessDiscoveryCandidate::query()->where('business_id', $business->getKey())->findOrFail($candidateId);
+        $candidate = $discovery->candidates($business)->findOrFail($candidateId);
         $onboarding->selectCandidate($business, $candidate);
 
         $this->goToStep(3, $business->refresh());
@@ -279,19 +298,20 @@ class BusinessOnboarding extends Component
         }
     }
 
-    public function render(EntitlementService $entitlements, OnboardingService $onboarding): View
+    public function render(EntitlementService $entitlements, OnboardingService $onboarding, BusinessDiscoveryService $discovery): View
     {
         $business = $this->businessId ? $this->business() : null;
         $candidates = $business && $this->step === 2
-            ? $business->discoveryCandidates()->orderByDesc('confidence')->orderBy('id')->get()
+            ? $discovery->candidates($business)->orderByDesc('confidence')->orderBy('id')->get()
             : collect();
-        $selected = $business?->discoveryCandidates()->where('is_selected', true)->first();
+        $selected = $business?->selectedCandidate();
 
         return view('livewire.business-onboarding', [
             'business' => $business,
             'candidates' => $candidates,
             'ambiguous' => IdentityMatcher::isAmbiguous($candidates->pluck('confidence')->all()),
             'selected' => $selected,
+            'demoListings' => $discovery->isDemo() && $discovery->isAvailable(),
             'providerValues' => $selected ? $onboarding->providerValues($selected) : [],
             'keywordLimit' => $business ? $entitlements->limit($business->organization, Feature::MaxKeywordsPerBusiness) : null,
             'locales' => AppLocale::cases(),
@@ -332,7 +352,7 @@ class BusinessOnboarding extends Component
     private function prepareStep(Business $business): void
     {
         if ($this->step === 2) {
-            $this->discovered = $business->discoveryCandidates()->exists();
+            $this->discovered = app(BusinessDiscoveryService::class)->candidates($business)->exists();
         }
 
         if ($this->step === 3) {
