@@ -49,7 +49,8 @@ class AiTaskRouteResource extends Resource
             self::modelSelect('model', 'provider')->required(),
             self::providerSelect('fallback_provider', 'fallback_model')->placeholder('none'),
             self::modelSelect('fallback_model', 'fallback_provider')
-                ->required(fn (Get $get): bool => filled($get('fallback_provider'))),
+                ->required(fn (Get $get): bool => filled($get('fallback_provider')))
+                ->helperText(fn (Get $get): Htmlable|string => self::modelHelp($get('fallback_provider')) ?? 'Used only if it fits the cost cap and budgets.'),
             TextInput::make('max_input_tokens')->numeric()->integer()->minValue(100)->maxValue(200000)->required(),
             TextInput::make('max_output_tokens')->numeric()->integer()->minValue(50)->maxValue(32000)->required(),
             TextInput::make('temperature')->numeric()->minValue(0)->maxValue(2)->helperText('Ignored by models that do not accept it.'),
@@ -114,7 +115,7 @@ class AiTaskRouteResource extends Resource
             default => 'All models of this provider are disabled. Check the price and enable one in',
         };
 
-        return new HtmlString(e($message).' <a class="underline" href="'.e(AiModelResource::getUrl()).'">AI models &amp; prices</a>.');
+        return new HtmlString(e($message).' <a style="text-decoration: underline" href="'.e(AiModelResource::getUrl()).'">AI models &amp; prices</a>.');
     }
 
     /** The fake provider is free and never blocked, so its models are usable even when disabled. */
