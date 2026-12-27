@@ -210,10 +210,10 @@ class RealDriversTest extends TestCase
             'code' => 403, 'message' => 'secret detail about key test-places-key', 'status' => 'PERMISSION_DENIED',
             'details' => [['@type' => 'type.googleapis.com/google.rpc.ErrorInfo', 'reason' => $reason, 'domain' => 'googleapis.com']],
         ]], 403);
-        Http::fake(['places.googleapis.com/*' => Http::sequence()->pushResponse($error('API_KEY_SERVICE_BLOCKED'))->pushResponse($error('secret detail'))->push('<html>', 403)]);
+        Http::fake(['places.googleapis.com/*' => Http::sequence()->pushResponse($error('API_KEY_SERVICE_BLOCKED'))->pushResponse($error('ACCESS_DENIED'))->pushResponse($error('secret detail'))->push('<html>', 403)]);
 
         $codes = [];
-        foreach (range(1, 3) as $ignored) {
+        foreach (range(1, 4) as $ignored) {
             try {
                 app(GooglePlacesBusinessDataProvider::class)->findBusinesses(new BusinessLookup('x', 'y'));
                 $this->fail('Expected a provider failure.');
@@ -224,7 +224,7 @@ class RealDriversTest extends TestCase
             }
         }
 
-        $this->assertSame(['http_403:API_KEY_SERVICE_BLOCKED', 'http_403', 'http_403'], $codes);
+        $this->assertSame(['http_403:API_KEY_SERVICE_BLOCKED', 'http_403:ACCESS_DENIED', 'http_403', 'http_403'], $codes);
         $this->assertSame($codes, ApiUsageLog::query()->orderBy('id')->pluck('error')->all());
         $this->assertSame($codes, ProviderRequest::query()->orderBy('id')->pluck('error_code')->all());
     }

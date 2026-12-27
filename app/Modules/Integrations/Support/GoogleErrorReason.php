@@ -22,6 +22,8 @@ enum GoogleErrorReason: string
     case QuotaExceeded = 'RESOURCE_QUOTA_EXCEEDED';
     case ConsumerSuspended = 'CONSUMER_SUSPENDED';
     case ConsumerInvalid = 'CONSUMER_INVALID';
+    /** Not in error_reason.proto; returned by places.googleapis.com (seen 2026-12-27) without naming a cause. */
+    case AccessDenied = 'ACCESS_DENIED';
 
     public static function fromResponse(Response $response): ?self
     {
@@ -58,6 +60,7 @@ enum GoogleErrorReason: string
             self::QuotaExceeded => 'The Google Cloud quota is used up. Check the quotas of this API.',
             self::ConsumerSuspended => 'Google suspended this project or key. Check the Google Cloud console.',
             self::ConsumerInvalid => 'The Google Cloud project of this key is not valid.',
+            self::AccessDenied => 'Google refused this project access to the service and gave no specific cause. Check the project and billing account status in the Google Cloud console, or contact Google Maps Platform support.',
         };
     }
 }
