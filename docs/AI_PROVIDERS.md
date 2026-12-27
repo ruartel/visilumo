@@ -30,6 +30,7 @@ Only JSON-schema keywords all three accept are sent; lengths, patterns and item 
 4. Admin → AI → AI models & prices: re-check the price against the official pricing page, update it, set
    `prices_checked_at`, enable the model.
 5. Admin → AI → Task routes: point a task to the model (optionally a fallback). Start with one cheap task.
+   The model list follows the chosen provider; models still disabled in step 4 are shown but cannot be chosen.
 6. Admin → AI → AI settings: check the AI budgets and the kill switch.
 7. Watch Admin → AI → AI executions and the cost widget.
 
