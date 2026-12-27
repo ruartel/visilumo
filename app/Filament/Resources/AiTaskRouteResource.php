@@ -5,7 +5,7 @@ namespace App\Filament\Resources;
 use App\Enums\AiTaskType;
 use App\Filament\Concerns\SuperAdminAuthorization;
 use App\Filament\Resources\Ai\ManageAiTaskRoutes;
-use App\Models\AiModel;
+use App\Filament\Support\AiModelOptions;
 use App\Models\AiTaskRoute;
 use App\Modules\Ai\AiModelRouter;
 use App\Modules\Ai\AiProviderRegistry;
@@ -24,8 +24,6 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
-use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\HtmlString;
 use UnitEnum;
 
 /** Which provider and model each AI task uses, with token, cost and retry limits. */
@@ -50,7 +48,7 @@ class AiTaskRouteResource extends Resource
             self::providerSelect('fallback_provider', 'fallback_model')->placeholder('none'),
             self::modelSelect('fallback_model', 'fallback_provider')
                 ->required(fn (Get $get): bool => filled($get('fallback_provider')))
-                ->helperText(fn (Get $get): Htmlable|string => self::modelHelp($get('fallback_provider')) ?? 'Used only if it fits the cost cap and budgets.'),
+                ->helperText(fn (Get $get): Htmlable|string => AiModelOptions::help($get('fallback_provider')) ?? 'Used only if it fits the cost cap and budgets.'),
             TextInput::make('max_input_tokens')->numeric()->integer()->minValue(100)->maxValue(200000)->required(),
             TextInput::make('max_output_tokens')->numeric()->integer()->minValue(50)->maxValue(32000)->required(),
             TextInput::make('temperature')->numeric()->minValue(0)->maxValue(2)->helperText('Ignored by models that do not accept it.'),
@@ -69,16 +67,10 @@ class AiTaskRouteResource extends Resource
         return Select::make($name)
             ->options(AiProviderRegistry::options())
             ->live()
-            ->afterStateUpdated(function (Set $set, ?string $state) use ($modelField): void {
-                $usable = self::models($state)->filter(fn (AiModel $m): bool => self::isUsable($m));
-                $set($modelField, $usable->count() === 1 ? $usable->first()->model : null);
-            });
+            ->afterStateUpdated(fn (Set $set, ?string $state) => $set($modelField, AiModelOptions::onlyUsable($state)));
     }
 
-    /**
-     * Models of the selected provider. Disabled models are listed but cannot be chosen, because calls to them
-     * are blocked. The route's saved model always stays valid, so its other limits can still be edited.
-     */
+    /** Models of the selected provider; the route's saved model stays valid while its provider is unchanged. */
     private static function modelSelect(string $name, string $providerField): Select
     {
         $saved = fn (Get $get, ?AiTaskRoute $record): ?string => $record && $record->{$providerField} === $get($providerField)
@@ -86,50 +78,12 @@ class AiTaskRouteResource extends Resource
             : null;
 
         return Select::make($name)
-            ->options(function (Get $get, ?AiTaskRoute $record) use ($providerField, $saved): array {
-                $options = self::models($get($providerField))
-                    ->mapWithKeys(fn (AiModel $m): array => [$m->model => self::isUsable($m) ? $m->model : $m->model.' (disabled)'])
-                    ->all();
-                $current = $saved($get, $record);
-
-                return filled($current) ? $options + [$current => $current.' (not in AI models & prices)'] : $options;
-            })
-            ->disableOptionWhen(fn (string $value, Get $get, ?AiTaskRoute $record): bool => $value !== $saved($get, $record)
-                && ! self::models($get($providerField))->contains(fn (AiModel $m): bool => $m->model === $value && self::isUsable($m)))
+            ->options(fn (Get $get, ?AiTaskRoute $record): array => AiModelOptions::options($get($providerField), $saved($get, $record)))
+            ->disableOptionWhen(fn (string $value, Get $get, ?AiTaskRoute $record): bool => ! AiModelOptions::isSelectable($get($providerField), $value, $saved($get, $record)))
             ->disabled(fn (Get $get): bool => blank($get($providerField)))
             ->dehydrated()
             ->placeholder(fn (Get $get): string => blank($get($providerField)) ? 'Choose a provider first' : 'Choose a model')
-            ->helperText(fn (Get $get): ?Htmlable => self::modelHelp($get($providerField)));
-    }
-
-    private static function modelHelp(?string $provider): ?Htmlable
-    {
-        $models = self::models($provider);
-        if (blank($provider) || $models->every(fn (AiModel $m): bool => self::isUsable($m)) && $models->isNotEmpty()) {
-            return null;
-        }
-
-        $message = match (true) {
-            $models->isEmpty() => 'No models are listed for this provider. Add one in',
-            $models->contains(fn (AiModel $m): bool => self::isUsable($m)) => 'Disabled models cannot be chosen. Enable them in',
-            default => 'All models of this provider are disabled. Check the price and enable one in',
-        };
-
-        return new HtmlString(e($message).' <a style="text-decoration: underline" href="'.e(AiModelResource::getUrl()).'">AI models &amp; prices</a>.');
-    }
-
-    /** The fake provider is free and never blocked, so its models are usable even when disabled. */
-    private static function isUsable(AiModel $model): bool
-    {
-        return $model->is_enabled || ! app(AiProviderRegistry::class)->isPaid($model->provider);
-    }
-
-    /** @return Collection<int, AiModel> */
-    private static function models(?string $provider): Collection
-    {
-        return blank($provider)
-            ? new Collection
-            : AiModel::query()->where('provider', $provider)->orderBy('model')->get();
+            ->helperText(fn (Get $get): ?Htmlable => AiModelOptions::help($get($providerField)));
     }
 
     public static function table(Table $table): Table

@@ -225,6 +225,39 @@ class AiAdminTest extends TestCase
         }
     }
 
+    public function test_geo_models_are_chosen_from_the_enabled_models_of_each_provider(): void
+    {
+        $this->seed(AiSeeder::class);
+        $this->actingAs($this->superAdmin());
+        Filament::setCurrentPanel('admin');
+
+        // The defaults are disabled paid models; they must never block saving, above all the kill switch.
+        Livewire::test(AiSettingsPage::class)
+            ->assertSet('data.model_openai', 'gpt-5.4-mini')
+            ->assertSchemaComponentExists('model_openai', 'form', fn (Select $field): bool => $field->getOptions() === [
+                'gpt-5.4-mini' => 'gpt-5.4-mini (disabled)',
+                'gpt-5.4-nano' => 'gpt-5.4-nano (disabled)',
+            ])
+            ->set('data.kill_switch', true)
+            ->call('save')
+            ->assertHasNoErrors()
+            ->set('data.model_openai', 'gpt-5.4-nano')
+            ->call('save')
+            ->assertHasErrors(['data.model_openai'])
+            ->set('data.model_openai', 'claude-haiku-5-5')
+            ->call('save')
+            ->assertHasErrors(['data.model_openai']);
+        $this->assertTrue(app(AiSettings::class)->killSwitchEnabled());
+        $this->assertSame('gpt-5.4-mini', app(AiSettings::class)->geoModel('openai'));
+
+        AiModel::query()->where('model', 'gpt-5.4-nano')->update(['is_enabled' => true]);
+        Livewire::test(AiSettingsPage::class)
+            ->set('data.model_openai', 'gpt-5.4-nano')
+            ->call('save')
+            ->assertHasNoErrors();
+        $this->assertSame('gpt-5.4-nano', app(AiSettings::class)->geoModel('openai'));
+    }
+
     private function openRoute(): AiTaskRoute
     {
         $this->seed(AiSeeder::class);
