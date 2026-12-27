@@ -31,6 +31,13 @@ return [
     ],
     'action' => 'What to do',
     'fix_here' => 'Fix this',
+    'how_to_fix' => 'How do I fix this?',
+    'meaning' => 'What this means',
+    'missing' => 'What is missing',
+    'close' => 'Close',
+    'opening_hours' => 'Opening hours',
+    'google_add' => 'No listing? How to add your business to Google',
+    'google_edit' => 'How to edit your listing on Google',
     'evidence' => 'Evidence',
     'mark_resolved' => 'Mark resolved',
     'dismiss' => 'Dismiss',
@@ -40,28 +47,54 @@ return [
     'rules' => [
         'no_listing_linked' => [
             'title' => 'No business listing is linked',
-            'description' => 'Visilumo could not compare your details with a public business listing because none is linked.',
+            'description' => 'Your business may already be on Google, but you have not yet chosen in Visilumo which listing is yours. Until then we cannot compare details or show ratings and reviews.',
             'action' => 'If your business is already on Google, search for it under "Find your business" and choose "This is my business". If it has no listing, create a Google Business Profile.',
+            'steps' => [
+                'Open "Edit business" and choose "Search listings" under "Google business listing".',
+                'Choose "Search listings" again on the "Find your business" screen.',
+                'Next to the right listing, choose "This is my business".',
+                'Go back to the business page and run a "Full scan". The finding clears in the new scan.',
+            ],
         ],
         'listing_not_found' => [
             'title' => 'The linked listing was not found',
             'description' => 'The provider no longer returns the listing that was linked.',
             'action' => 'Check that the listing still exists and link it again.',
+            'steps' => [
+                'Check on Google that the listing still exists.',
+                'Under "Edit business", choose "Change listing" and search again.',
+                'Choose "This is my business" and run a full scan.',
+            ],
         ],
         'listing_incomplete' => [
             'title' => 'The business listing is missing details',
             'description' => ':count important listing fields are empty (for example phone, website, address, category or opening hours).',
             'action' => 'Complete the missing fields in your listing.',
+            'steps' => [
+                'Open your business profile on Google.',
+                'Fill in the missing fields and save.',
+                'Run a full scan once the change shows on Google.',
+            ],
         ],
         'business_profile_incomplete' => [
             'title' => 'Your Visilumo profile is incomplete',
-            'description' => 'A description or list of services is missing, which limits keyword and competitor suggestions.',
+            'description' => 'This is the profile you filled in here in Visilumo, not your Google listing. Without a description and services, keyword and competitor suggestions are limited.',
             'action' => 'Add both a short description and your main services under "Edit business".',
+            'steps' => [
+                'Open "Edit business".',
+                'Fill in "Description" and "Main services" (separated by commas). Both are needed.',
+                'Save and run a full scan. The finding clears in the new scan.',
+            ],
         ],
         'no_website' => [
             'title' => 'No website',
             'description' => 'Without a website, website and speed checks cannot run and search results cannot link to you.',
             'action' => 'Consider a simple website with your services, phone and address.',
+            'steps' => [
+                'If you have a website, open "Edit business" and fill in "Website".',
+                'If not, consider a simple website with your services, phone and address.',
+                'Save and run a full scan.',
+            ],
         ],
         'website_unreachable' => [
             'title' => 'The website did not load',
@@ -192,16 +225,31 @@ return [
             'title' => 'Phone number differs between your profile and listing',
             'description' => 'Different numbers confuse customers.',
             'action' => 'Use the same number everywhere.',
+            'steps' => [
+                'Check which value is right: the one in Visilumo or the one on Google.',
+                'If the mistake is here, fix it under "Edit business". If it is on Google, fix it on the listing.',
+                'Run a full scan.',
+            ],
         ],
         'inconsistent_website' => [
             'title' => 'Website differs between your profile and listing',
             'description' => 'The listing links to a different website.',
             'action' => 'Update the website on your listing.',
+            'steps' => [
+                'Check which value is right: the one in Visilumo or the one on Google.',
+                'If the mistake is here, fix it under "Edit business". If it is on Google, fix it on the listing.',
+                'Run a full scan.',
+            ],
         ],
         'inconsistent_name' => [
             'title' => 'Business name differs between your profile and listing',
             'description' => 'Different names make it harder to recognize your business.',
             'action' => 'Use the same name everywhere.',
+            'steps' => [
+                'Check which value is right: the one in Visilumo or the one on Google.',
+                'If the mistake is here, fix it under "Edit business". If it is on Google, fix it on the listing.',
+                'Run a full scan.',
+            ],
         ],
     ],
 ];
