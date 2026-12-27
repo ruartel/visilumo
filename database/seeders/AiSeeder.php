@@ -11,19 +11,20 @@ use Illuminate\Database\Seeder;
 /**
  * Built-in prompts, AI task routes (fake provider by default) and the model price list.
  *
- * Prices are micro-USD per 1M tokens, copied from the providers' official pricing pages on 2026-12-16
- * (see docs/AI_PROVIDERS.md). Every paid model is seeded DISABLED: enabling one is an explicit super-admin
+ * Prices are micro-USD per 1M tokens, copied from the providers' official pricing pages on the
+ * date stored with each model (see docs/AI_PROVIDERS.md). Every paid model is seeded DISABLED: enabling one is an explicit super-admin
  * decision. Existing rows are never overwritten, so admin edits survive re-seeding.
  */
 class AiSeeder extends Seeder
 {
     private const CHECKED = '2026-12-16';
 
-    /** provider, model, tier, input, cached input, output, web search per call, structured, web, temperature, notes */
+    /** provider, model, tier, input, cached input, output, web search per call, structured, web, temperature, notes, prices checked at (default CHECKED) */
     private const MODELS = [
         ['fake', 'fake-model-1', 'economy', 0, 0, 0, 0, true, true, true, 'Simulated responses for development and tests. Free.'],
         ['openai', 'gpt-5.4-nano', 'economy', 200_000, 20_000, 1_250_000, 10_000, true, true, false, 'Web search: $10 / 1k calls plus search content tokens billed as input.'],
         ['openai', 'gpt-5.4-mini', 'standard', 750_000, 75_000, 4_500_000, 10_000, true, true, false, 'Web search: $10 / 1k calls plus search content tokens billed as input.'],
+        ['openai', 'gpt-6.3-astra', 'advanced', 8_000_000, 400_000, 40_000_000, 10_000, true, true, false, 'Prices up to 272K input tokens. Cache writes ($10 / 1M) are not counted in cost estimates. Reasoning tokens are billed as output and use max output tokens: raise the route limits and cost cap before use.', '2026-12-27'],
         ['anthropic', 'claude-haiku-5-5', 'economy', 100_000, 10_000, 500_000, 10_000, true, true, false, 'Prices up to 100K input tokens. Web search $10 / 1k searches. API 2026-10-21 rejects temperature.'],
         ['anthropic', 'claude-sonnet-5-5', 'standard', 2_000_000, 100_000, 10_000_000, 10_000, true, true, false, 'Web search $10 / 1k searches. API 2026-10-21 rejects temperature.'],
         ['gemini', 'gemini-3.1-flash-lite', 'economy', 250_000, null, 1_500_000, 14_000, true, true, true, 'Grounding with Google Search: 5,000 prompts/month free, then $14 / 1k.'],
@@ -34,7 +35,8 @@ class AiSeeder extends Seeder
     {
         app(PromptRepository::class)->ensureSeeded();
 
-        foreach (self::MODELS as [$provider, $model, $tier, $in, $cached, $out, $search, $structured, $web, $temperature, $notes]) {
+        foreach (self::MODELS as $row) {
+            [$provider, $model, $tier, $in, $cached, $out, $search, $structured, $web, $temperature, $notes] = $row;
             AiModel::query()->firstOrCreate(['provider' => $provider, 'model' => $model], [
                 'label' => $model,
                 'tier' => $tier,
@@ -46,7 +48,7 @@ class AiSeeder extends Seeder
                 'supports_structured_output' => $structured,
                 'supports_web_search' => $web,
                 'supports_temperature' => $temperature,
-                'prices_checked_at' => $provider === 'fake' ? null : self::CHECKED,
+                'prices_checked_at' => $provider === 'fake' ? null : ($row[11] ?? self::CHECKED),
                 'notes' => $notes,
             ]);
         }
