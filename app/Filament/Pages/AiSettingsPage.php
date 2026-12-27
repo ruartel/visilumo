@@ -2,12 +2,14 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Support\AiModelOptions;
 use App\Modules\Ai\AiProviderRegistry;
 use App\Modules\Ai\AiSettings;
 use App\Modules\Audit\AuditLogger;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
@@ -18,6 +20,7 @@ use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\Support\Htmlable;
 use UnitEnum;
 
 /**
@@ -70,7 +73,7 @@ class AiSettingsPage extends Page
     public function form(Schema $schema): Schema
     {
         $usdField = fn (string $name, string $label, ?string $help = null) => TextInput::make($name)->label($label)->numeric()->minValue(0)->maxValue(1000)->helperText($help ?? 'Empty = no cap.');
-        $models = array_map(fn ($p) => TextInput::make('model_'.$p)->label("GEO model: {$p}")->maxLength(100), AiProviderRegistry::KEYS);
+        $models = array_map(fn ($p) => self::geoModelSelect($p), AiProviderRegistry::KEYS);
 
         return $schema->statePath('data')->components([
             Section::make('Emergency stop')->schema([
@@ -97,6 +100,19 @@ class AiSettingsPage extends Page
                 ...$models,
             ]),
         ]);
+    }
+
+    /** Left empty, the provider's default from config is used. */
+    private static function geoModelSelect(string $provider): Select
+    {
+        $saved = fn (): ?string => app(AiSettings::class)->geoModel($provider);
+
+        return Select::make('model_'.$provider)
+            ->label("GEO model: {$provider}")
+            ->options(fn (): array => AiModelOptions::options($provider, $saved()))
+            ->disableOptionWhen(fn (string $value): bool => ! AiModelOptions::isSelectable($provider, $value, $saved()))
+            ->placeholder('Default ('.config('visilumo.ai.geo.models.'.$provider, 'none').')')
+            ->helperText(fn (): ?Htmlable => AiModelOptions::help($provider));
     }
 
     public function content(Schema $schema): Schema

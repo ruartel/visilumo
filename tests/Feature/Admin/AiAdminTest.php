@@ -4,14 +4,17 @@ namespace Tests\Feature\Admin;
 
 use App\Filament\Pages\AiSettingsPage;
 use App\Filament\Resources\Ai\ManageAiPromptVersions;
+use App\Filament\Resources\Ai\ManageAiTaskRoutes;
 use App\Models\AiModel;
 use App\Models\AiPrompt;
 use App\Models\AiPromptVersion;
+use App\Models\AiTaskRoute;
 use App\Models\User;
 use App\Modules\Ai\AiSettings;
 use App\Modules\Ai\Prompts\PromptRepository;
 use Database\Seeders\AiSeeder;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Select;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use InvalidArgumentException;
 use Livewire\Livewire;
@@ -44,7 +47,7 @@ class AiAdminTest extends TestCase
     {
         $this->actingAs(User::factory()->create());
 
-        foreach (['/admin/ai-models', '/admin/ai-prompt-versions', '/admin/ai-settings', '/admin/ai-executions'] as $url) {
+        foreach (['/admin/ai-models', '/admin/ai-task-routes', '/admin/ai-prompt-versions', '/admin/ai-settings', '/admin/ai-executions'] as $url) {
             $this->get($url)->assertForbidden();
         }
     }
@@ -138,5 +141,129 @@ class AiAdminTest extends TestCase
 
         $this->assertDatabaseHas('ai_executions', ['task_type' => 'recommendations', 'provider' => 'fake']);
         $this->assertDatabaseMissing('ai_executions', ['provider' => 'openai']);
+    }
+
+    public function test_route_model_choices_follow_the_provider(): void
+    {
+        $route = $this->openRoute();
+        AiModel::query()->where('model', 'gpt-5.4-nano')->update(['is_enabled' => true]);
+
+        // The only enabled model is selected; the disabled one is listed but rejected.
+        Livewire::test(ManageAiTaskRoutes::class)
+            ->mountTableAction('edit', $route)
+            ->assertTableActionDataSet(['provider' => 'fake', 'model' => 'fake-model-1'])
+            ->set('mountedActions.0.data.provider', 'openai')
+            ->assertTableActionDataSet(['model' => 'gpt-5.4-nano'])
+            ->assertSchemaComponentExists('model', checkComponentUsing: fn (Select $field): bool => $field->getOptions() === [
+                'gpt-5.4-mini' => 'gpt-5.4-mini (disabled)',
+                'gpt-5.4-nano' => 'gpt-5.4-nano',
+            ])
+            ->set('mountedActions.0.data.model', 'gpt-5.4-mini')
+            ->callMountedTableAction()
+            ->assertHasTableActionErrors(['model'])
+            ->set('mountedActions.0.data.model', 'fake-model-1')
+            ->callMountedTableAction()
+            ->assertHasTableActionErrors(['model'])
+            ->set('mountedActions.0.data.model', 'gpt-5.4-nano')
+            ->callMountedTableAction()
+            ->assertHasNoTableActionErrors();
+
+        $this->assertSame(['openai', 'gpt-5.4-nano'], [$route->fresh()->provider, $route->fresh()->model]);
+    }
+
+    public function test_route_form_explains_a_provider_without_enabled_models(): void
+    {
+        $route = $this->openRoute();
+
+        Livewire::test(ManageAiTaskRoutes::class)
+            ->mountTableAction('edit', $route)
+            ->set('mountedActions.0.data.provider', 'openai')
+            ->assertTableActionDataSet(['model' => null])
+            ->assertSchemaComponentExists('model', checkComponentUsing: fn (Select $field): bool => str_contains($field->toHtml(), 'All models of this provider are disabled.'))
+            ->callMountedTableAction()
+            ->assertHasTableActionErrors(['model' => 'required']);
+
+        $this->assertSame('fake', $route->fresh()->provider);
+    }
+
+    public function test_route_fallback_model_follows_the_fallback_provider(): void
+    {
+        $route = $this->openRoute();
+
+        Livewire::test(ManageAiTaskRoutes::class)
+            ->mountTableAction('edit', $route)
+            ->set('mountedActions.0.data.fallback_provider', 'openai')
+            ->callMountedTableAction()
+            ->assertHasTableActionErrors(['fallback_model' => 'required'])
+            ->set('mountedActions.0.data.fallback_provider', 'fake')
+            ->assertTableActionDataSet(['fallback_model' => 'fake-model-1'])
+            ->callMountedTableAction()
+            ->assertHasNoTableActionErrors();
+        $this->assertSame('fake-model-1', $route->fresh()->fallback_model);
+
+        Livewire::test(ManageAiTaskRoutes::class)
+            ->mountTableAction('edit', $route->fresh())
+            ->set('mountedActions.0.data.fallback_provider', null)
+            ->callMountedTableAction()
+            ->assertHasNoTableActionErrors();
+        $this->assertNull($route->fresh()->fallback_provider);
+        $this->assertNull($route->fresh()->fallback_model);
+    }
+
+    public function test_route_limits_stay_editable_when_its_saved_model_is_disabled_or_unlisted(): void
+    {
+        $route = $this->openRoute();
+
+        foreach (['gpt-5.4-mini', 'gpt-unlisted'] as $model) {
+            $route->update(['provider' => 'openai', 'model' => $model]);
+            Livewire::test(ManageAiTaskRoutes::class)
+                ->mountTableAction('edit', $route)
+                ->set('mountedActions.0.data.timeout_seconds', 45)
+                ->callMountedTableAction()
+                ->assertHasNoTableActionErrors();
+            $this->assertSame([$model, 45], [$route->fresh()->model, $route->fresh()->timeout_seconds]);
+        }
+    }
+
+    public function test_geo_models_are_chosen_from_the_enabled_models_of_each_provider(): void
+    {
+        $this->seed(AiSeeder::class);
+        $this->actingAs($this->superAdmin());
+        Filament::setCurrentPanel('admin');
+
+        // The defaults are disabled paid models; they must never block saving, above all the kill switch.
+        Livewire::test(AiSettingsPage::class)
+            ->assertSet('data.model_openai', 'gpt-5.4-mini')
+            ->assertSchemaComponentExists('model_openai', 'form', fn (Select $field): bool => $field->getOptions() === [
+                'gpt-5.4-mini' => 'gpt-5.4-mini (disabled)',
+                'gpt-5.4-nano' => 'gpt-5.4-nano (disabled)',
+            ])
+            ->set('data.kill_switch', true)
+            ->call('save')
+            ->assertHasNoErrors()
+            ->set('data.model_openai', 'gpt-5.4-nano')
+            ->call('save')
+            ->assertHasErrors(['data.model_openai'])
+            ->set('data.model_openai', 'claude-haiku-5-5')
+            ->call('save')
+            ->assertHasErrors(['data.model_openai']);
+        $this->assertTrue(app(AiSettings::class)->killSwitchEnabled());
+        $this->assertSame('gpt-5.4-mini', app(AiSettings::class)->geoModel('openai'));
+
+        AiModel::query()->where('model', 'gpt-5.4-nano')->update(['is_enabled' => true]);
+        Livewire::test(AiSettingsPage::class)
+            ->set('data.model_openai', 'gpt-5.4-nano')
+            ->call('save')
+            ->assertHasNoErrors();
+        $this->assertSame('gpt-5.4-nano', app(AiSettings::class)->geoModel('openai'));
+    }
+
+    private function openRoute(): AiTaskRoute
+    {
+        $this->seed(AiSeeder::class);
+        $this->actingAs($this->superAdmin());
+        Filament::setCurrentPanel('admin');
+
+        return AiTaskRoute::query()->where('task_type', 'business_summary')->firstOrFail();
     }
 }
