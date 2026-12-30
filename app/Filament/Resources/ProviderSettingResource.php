@@ -7,6 +7,7 @@ use App\Filament\Concerns\SuperAdminAuthorization;
 use App\Filament\Resources\ProviderSettingResource\Pages;
 use App\Models\ProviderSetting;
 use App\Modules\Audit\AuditLogger;
+use App\Modules\Integrations\Support\ProviderCredentials;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -94,8 +95,9 @@ class ProviderSettingResource extends Resource
 
         $credentials = $record?->credentials ?? [];
         foreach (['new_api_key' => 'api_key', 'new_login' => 'login', 'new_password' => 'password'] as $input => $key) {
-            if (! empty($data[$input])) {
-                $credentials[$key] = (string) $data[$input];
+            $value = ProviderCredentials::clean($data[$input] ?? null);
+            if ($value !== '') {
+                $credentials[$key] = $value;
             }
             unset($data[$input]);
         }
