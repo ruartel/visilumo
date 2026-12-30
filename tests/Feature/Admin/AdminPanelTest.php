@@ -12,6 +12,7 @@ use App\Models\ProviderSetting;
 use App\Models\User;
 use App\Modules\Integrations\Support\ApiUsageRecorder;
 use App\Modules\Integrations\Support\GoogleErrorReason;
+use App\Modules\Integrations\Support\ProviderCredentials;
 use App\Modules\Integrations\Support\ProviderPricing;
 use App\Modules\Settings\SystemSettings;
 use Filament\Facades\Filament;
@@ -126,6 +127,27 @@ class AdminPanelTest extends TestCase
         $this->assertArrayNotHasKey('credentials', $setting->toArray());
 
         $this->get('/admin/provider-settings/'.$setting->id.'/edit')->assertOk()->assertDontSee('sk-test-secret-123');
+    }
+
+    public function test_characters_added_by_copy_and_paste_are_removed_from_provider_keys(): void
+    {
+        $this->actingAs($this->superAdmin());
+        Filament::setCurrentPanel('admin');
+        $pasted = " \u{200F}\u{00A0}sk-test-pasted\u{200E}\n";
+
+        Livewire::test(CreateProviderSetting::class)
+            ->fillForm(['provider' => 'openai', 'is_enabled' => true, 'new_api_key' => $pasted])
+            ->call('create')
+            ->assertHasNoFormErrors();
+        $setting = ProviderSetting::where('provider', 'openai')->first();
+        $this->assertSame('sk-test-pasted', $setting->credentials['api_key']);
+
+        // A key saved before this cleanup existed is cleaned when it is read; a blank one falls back to .env.
+        $setting->update(['credentials' => ['api_key' => $pasted]]);
+        $this->assertSame('sk-test-pasted', app(ProviderCredentials::class)->get('openai', 'api_key'));
+        config(['visilumo.credentials.openai.api_key' => 'sk-from-env']);
+        $setting->update(['credentials' => ['api_key' => ' ']]);
+        $this->assertSame('sk-from-env', app(ProviderCredentials::class)->get('openai', 'api_key'));
     }
 
     public function test_regular_users_cannot_open_operations_pages(): void
